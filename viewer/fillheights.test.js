@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fillHeights } from './fillheights.js';
+import { fillHeights, wantsFiner } from './fillheights.js';
 
 test('gaps take the height of the nearest pixel and stay marked as gaps', () => {
   // 5 x 3, heights only in the middle column (x = 2): 7
@@ -19,4 +19,11 @@ test('the nearer of two sides wins, and real heights never change', () => {
 test('nothing to do when full or empty', () => {
   assert.equal(fillHeights(new Float32Array([1, 1, 2, 1]), 2, 1, 2), false);
   assert.equal(fillHeights(new Float32Array(4), 2, 1, 2), false);
+});
+
+test('ground gets finer as you come closer, and always where you stand', () => {
+  const tile = { across: 500, fov: 60, pixels: 800, texture: 512, threshold: 1.4 };
+  assert.equal(wantsFiner({ ...tile, away: 2000 }), false);
+  assert.equal(wantsFiner({ ...tile, away: 200 }), true);
+  assert.equal(wantsFiner({ ...tile, across: 20, away: 0 }), true);
 });

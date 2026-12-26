@@ -29,3 +29,12 @@ export function fillHeights(data, width, height, channels) {
   }
   return true;
 }
+
+/**
+ * Whether a piece of ground `across` wide and `away` from the camera (same units) covers more of a
+ * screen `pixels` high than its picture, `texture` pixels wide, can fill. `fov` is in degrees.
+ */
+export function wantsFiner({ across, away, fov, pixels, texture, threshold }) {
+  const perUnit = pixels / (2 * Math.tan((fov * Math.PI) / 360)); // pixels of a unit, one unit away
+  return across * perUnit >= texture * threshold * Math.max(away, 1e-6);
+}

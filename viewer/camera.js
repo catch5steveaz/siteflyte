@@ -174,18 +174,22 @@ export function setupCamera({ controls, camera, instance, host, home, surfaceAt,
   spot.hidden = true;
   spot.append(document.createElement('i'), document.createElement('span'));
   host.append(spot);
-  let settle = null;
+  const read = () => {
+    const p = surfaceAt(host.clientWidth / 2, host.clientHeight / 2);
+    const ft = (z) => (z / perFoot[1]).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    const above = p ? p[2] - heightAt(camera.position.x, camera.position.y) : 0;
+    spot.lastChild.textContent = p ? `Elevation ${ft(p[2])} ft · ${ft(Math.abs(above))} ft ${above < 0 ? 'below' : 'above'} the ground here` : '';
+  };
+  let settle = null, moved = 0;
   controls.addEventListener('change', () => {
     clearTimeout(settle);
+    moved = Date.now();
     if (!onGround()) { spot.hidden = true; return; }
     spot.hidden = false;
-    settle = setTimeout(() => {
-      const p = surfaceAt(host.clientWidth / 2, host.clientHeight / 2);
-      const ft = (z) => (z / perFoot[1]).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-      const above = p ? p[2] - heightAt(camera.position.x, camera.position.y) : 0;
-      spot.lastChild.textContent = p ? `Elevation ${ft(p[2])} ft · ${ft(Math.abs(above))} ft ${above < 0 ? 'below' : 'above'} the ground here` : '';
-    }, 180);
+    settle = setTimeout(read, 180);
   });
+  // Finer ground keeps arriving after you stop: read again for a while.
+  setInterval(() => { if (!spot.hidden && Date.now() - moved > 900 && Date.now() - moved < 20_000) read(); }, 1000);
 
   // A plain double-click brings that spot to the middle (not while a measuring tool is out).
   instance.domElement.addEventListener('dblclick', (e) => {
