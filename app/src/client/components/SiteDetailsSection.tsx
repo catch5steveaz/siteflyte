@@ -71,8 +71,8 @@ export function SiteDetailsSection({
       <VStack gap={1}>
         <Heading level={2}>Site details</Heading>
         <Text type="supporting" color="secondary">
-          The company groups this site with the client's other sites. Add
-          companies on the{" "}
+          The company groups this site with the client's other sites. Pick one
+          or add a new one here; rename or remove them on the{" "}
           <a href="/companies" style={{ textDecoration: "underline" }}>
             Companies
           </a>{" "}
@@ -102,7 +102,7 @@ export function SiteDetailsSection({
               <TextInput
                 label="Location"
                 value={place}
-                placeholder="Buckeye, AZ"
+                placeholder="e.g. Buckeye, AZ"
                 isOptional
                 onChange={setPlace}
               />

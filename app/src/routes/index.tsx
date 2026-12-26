@@ -121,12 +121,7 @@ function Sites() {
                     href={`/sites/${s.code.toLowerCase()}`}
                     startContent={<Icon icon={MapPinned} color="accent" />}
                     label={
-                      <HStack gap={2} vAlign="center">
-                        <Text weight="medium">{s.name}</Text>
-                        <Text type="code" color="secondary">
-                          {s.code}
-                        </Text>
-                      </HStack>
+                      <Text weight="medium">{s.name}</Text>
                     }
                     description={
                       (s.closedAt ? "Closed · " : "") +
@@ -168,7 +163,6 @@ function byCompany<T extends { client: string | null }>(sites: T[]): [string, T[
 
 function NewSite({ companies }: { companies: { id: string; name: string }[] }) {
   const router = useRouter();
-  const [code, setCode] = useState("");
   const [name, setName] = useState("");
   const [companyId, setCompanyId] = useState<string | null>(null);
   const [place, setPlace] = useState("");
@@ -178,20 +172,18 @@ function NewSite({ companies }: { companies: { id: string; name: string }[] }) {
       <VStack gap={1}>
         <Heading level={2}>Add a site</Heading>
         <Text type="supporting" color="secondary">
-          The code is 4 letters or digits, unique on this copy, and
-          becomes part of the site's address.
+          Name it, pick the company it belongs to, and add its flights on its
+          Manage page.
         </Text>
       </VStack>
       <Card padding={4}>
         <form
           onSubmit={async (e) => {
             e.preventDefault();
-            if (!/^[A-Z0-9]{4}$/.test(code)) return setError("The code is 4 letters or numbers, such as DEMO.");
             if (name.trim().length < 2) return setError("Type the site's name first.");
             setError(null);
             try {
-              await createSite({ data: { code, name, companyId, place } });
-              setCode("");
+              await createSite({ data: { name, companyId, place } });
               setName("");
               setPlace("");
               await router.invalidate();
@@ -203,14 +195,7 @@ function NewSite({ companies }: { companies: { id: string; name: string }[] }) {
           }}
         >
           <VStack gap={4}>
-            <Grid columns={{ minWidth: 160, max: 4 }} gap={3}>
-              <TextInput
-                label="Code"
-                value={code}
-                placeholder="e.g. DEMO"
-                isRequired
-                onChange={(v) => setCode(v.toUpperCase().slice(0, 4))}
-              />
+            <Grid columns={{ minWidth: 160, max: 3 }} gap={3}>
               <TextInput
                 label="Site name"
                 value={name}

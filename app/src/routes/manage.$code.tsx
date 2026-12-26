@@ -87,9 +87,6 @@ function SitePage() {
           <Text weight="medium" maxLines={1}>
             {site.name}
           </Text>
-          <Text type="code" color="secondary">
-            {site.code}
-          </Text>
         </HStack>
       }
     >

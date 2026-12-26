@@ -226,13 +226,14 @@ function Guide() {
           </p>
           <ul className={list}>
             <li>
-              <UI>Code</UI>: 4 letters or digits, such as <code>DEMO</code>.
-              Codes are shared across the whole portal, so if yours is taken
-              you'll see "already exists": pick another. The code is part of the
-              site's address and can't be changed later.
+              <UI>Site name</UI>.
             </li>
             <li>
-              <UI>Site name</UI>, and <UI>Client</UI> (optional).
+              <UI>Company</UI> (optional): pick one, or{" "}
+              <UI>Add a new company</UI> at the bottom of the list.
+            </li>
+            <li>
+              <UI>Location</UI> (optional), such as Buckeye, AZ.
             </li>
           </ul>
           <p>
@@ -596,7 +597,7 @@ function Guide() {
               skipped and why.
             </li>
             <li>
-              Still stuck? Contact whoever runs this copy with the site code, the flight
+              Still stuck? Contact whoever runs this copy with the site's name, the flight
               date and the message you saw.
             </li>
           </ul>

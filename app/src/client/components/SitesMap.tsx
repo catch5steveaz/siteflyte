@@ -99,7 +99,7 @@ export function SitesMap({ sites }: { sites: MapSite[] }) {
         const [lon, lat] = s.location.center;
         // Leaflet writes a string tooltip as HTML; a text node keeps a site name as text.
         const tip = document.createElement("span");
-        tip.textContent = `${s.name} · ${s.code}`;
+        tip.textContent = s.client ? `${s.name} · ${s.client}` : s.name;
         const pin = L.circleMarker([lat, lon], PIN)
           .bindTooltip(tip, {
             direction: "top",
@@ -155,7 +155,7 @@ export function SitesMap({ sites }: { sites: MapSite[] }) {
           <TextInput
             label="Search sites"
             isLabelHidden
-            placeholder="Search by name, code or client"
+            placeholder="Search by name, company or place"
             value={query}
             onChange={setQuery}
             startIcon={Search}
@@ -186,9 +186,6 @@ export function SitesMap({ sites }: { sites: MapSite[] }) {
                 <span className="sites-map-name">
                   <Text weight="medium" maxLines={1}>
                     {s.name}
-                  </Text>
-                  <Text type="code" color="secondary">
-                    {s.code}
                   </Text>
                 </span>
                 <Text type="supporting" color="secondary" maxLines={1}>

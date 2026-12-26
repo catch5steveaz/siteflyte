@@ -55,9 +55,6 @@ function DatePage() {
           <Text weight="medium" maxLines={1}>
             {site.name}
           </Text>
-          <Text type="code" color="secondary">
-            {site.code}
-          </Text>
           <Text color="secondary">/</Text>
           <Text weight="medium">{longDate(dir)}</Text>
         </HStack>

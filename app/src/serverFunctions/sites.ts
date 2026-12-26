@@ -13,6 +13,7 @@ import { dbTime, setSiteClosed } from "@/server/siteClosed";
 import { listDeletedItems, purgeItem, restoreItem } from "@/server/itemTrash";
 import { listTrash, purgeFlightNow, restoreFlight } from "@/server/trash";
 import { canResetCrs, resetSiteCrs } from "@/server/siteCrs";
+import { siteCodeFor } from "@/server/siteCode";
 import { clearLeftovers, removeBlockers, removeSite as removeSiteNow } from "@/server/siteRemove";
 import { siteLocation } from "@/server/siteLocation";
 
@@ -80,17 +81,25 @@ export const getSites = createServerFn()
 export const createSite = createServerFn({ method: "POST" })
   .middleware([ensureUserMiddleware])
   .validator(
-    codeInput.extend({
-      name: z.string().trim().min(2).max(120),
+    z.object({
+      name: z
+        .string()
+        .trim()
+        .min(2, "Type the site's name first.")
+        .max(120, "A site name is at most 120 characters."),
       ...placing,
     }),
   )
   .handler(async ({ data, context: { user } }) => {
-    const code = data.code.toUpperCase();
-    const existing = await db.query.sites.findFirst({
-      where: eq(sites.code, code),
-    });
-    if (existing) throw new Error(`${code} already exists.`);
+    // Codes of removed sites are left alone too: old links and backups may still name them.
+    const [now, ever] = await Promise.all([
+      db.select({ code: sites.code }).from(sites),
+      db.selectDistinct({ code: siteEvents.siteCode }).from(siteEvents),
+    ]);
+    const code = siteCodeFor(
+      data.name,
+      new Set([...now, ...ever].map((s) => s.code.toUpperCase())),
+    );
     if (data.companyId) await requireCompany(env.DB, data.companyId);
     await clearLeftovers(env, code);
     // The site and its "created" event go in together: the count of sites for a month is
