@@ -15,6 +15,9 @@ import { handleReports, hasReports } from "./reports";
 import { viewerSettings } from "./settings";
 import { CLOSED_MESSAGE, changesSiteData, closedAtOf } from "./siteClosed";
 import { siteCrsJson } from "./siteCrs";
+import { countView } from "./siteViews";
+import { noteReport } from "./reportNotice";
+import type { EmailEnv } from "./email";
 
 /*
  * Flight data in R2, read by the viewer with HTTP range requests.
@@ -62,7 +65,8 @@ type Env = {
   CONTACT_PHONE?: string;
   CONTACT_EMAIL?: string;
   ESRI_KEY?: string;
-};
+  NOTIFY_EMAIL?: string;
+} & EmailEnv;
 
 const CODE = /^[a-z0-9]{4}$/;
 const DIR = /^\d{8}$/;
@@ -132,8 +136,8 @@ export async function handleData(
     return serve(request, env, code, parts.slice(2), manage, "edit");
   }
 
-  if (parts[0] === "c" && parts[1]) return withShareHeaders(await handleCompanyShare(request, env, url, parts, after));
-  if (parts[0] === "s" && parts[1]) return withShareHeaders(await handleShare(request, env, url, parts, after));
+  if (parts[0] === "c" && parts[1]) return withShareHeaders(await handleCompanyShare(request, env, url, parts, user, after));
+  if (parts[0] === "s" && parts[1]) return withShareHeaders(await handleShare(request, env, url, parts, user, after));
   return null;
 }
 
@@ -165,6 +169,7 @@ async function handleShare(
   env: Env,
   url: URL,
   parts: string[],
+  user: AppUser | null,
   after: (work: Promise<unknown>) => void,
 ): Promise<Response> {
   {
@@ -177,7 +182,11 @@ async function handleShare(
       return Response.redirect(viewer.toString(), 302);
     }
     if (parts[2] !== "data") return notFound();
-    return sharedSite(request, env, share.siteCode.toLowerCase(), share, parts.slice(3));
+    const code = share.siteCode.toLowerCase();
+    const rest = parts.slice(3);
+    const answer = await sharedSite(request, env, code, share, rest);
+    noteReport(request, env, { code, rest, link: share, user, after }, answer);
+    return countView(request, env.DB, code, rest, user, after, answer);
   }
 }
 
@@ -191,6 +200,7 @@ async function handleCompanyShare(
   env: Env,
   url: URL,
   parts: string[],
+  user: AppUser | null,
   after: (work: Promise<unknown>) => void,
 ): Promise<Response> {
   const link = /^[A-Za-z0-9_-]{20,100}$/.test(parts[1])
@@ -215,7 +225,10 @@ async function handleCompanyShare(
     return Response.redirect(viewer.toString(), 302);
   }
   if (parts[3] !== "data") return notFound();
-  return sharedSite(request, env, code, link, parts.slice(4));
+  const rest = parts.slice(4);
+  const answer = await sharedSite(request, env, code, link, rest);
+  noteReport(request, env, { code, rest, link, user, after }, answer);
+  return countView(request, env.DB, code, rest, user, after, answer);
 }
 
 /** One site's data, as a share link of this level may use it. `rest` is what follows ".../data/". */

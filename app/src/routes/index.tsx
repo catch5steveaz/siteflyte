@@ -210,6 +210,7 @@ function Sites() {
                         s.latest
                           ? `${s.flights} flight${s.flights === 1 ? "" : "s"}, last ${shortDay(s.latest)}`
                           : "No flights yet",
+                        `${s.views.toLocaleString("en-US")} ${s.views === 1 ? "view" : "views"}`,
                       ]
                         .filter(Boolean)
                         .join(" · ")}

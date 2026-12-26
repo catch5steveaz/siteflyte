@@ -98,7 +98,7 @@ export async function removeSite(env: Env, site: string, by: string, now = new D
     env.DB.prepare(
       `DELETE FROM flight_job_parts WHERE job_id IN (SELECT id FROM flight_jobs WHERE site_code = ?1) AND ${gone}`,
     ).bind(code),
-    ...["flight_jobs", "deleted_flights", "panoramas", "overlays", "project_coords", "markups", "photo_issues", "site_reports", "share_links", "site_members", "usage_cache"].map(
+    ...["flight_jobs", "deleted_flights", "panoramas", "overlays", "project_coords", "markups", "photo_issues", "site_reports", "share_links", "site_views", "report_opens", "site_members", "usage_cache"].map(
       (table) => env.DB.prepare(`DELETE FROM ${table} WHERE site_code = ?1 AND ${gone}`).bind(code),
     ),
   ]);

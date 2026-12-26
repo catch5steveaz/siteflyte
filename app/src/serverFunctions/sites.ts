@@ -15,6 +15,7 @@ import { listTrash, purgeFlightNow, restoreFlight } from "@/server/trash";
 import { canResetCrs, resetSiteCrs } from "@/server/siteCrs";
 import { siteCodeFor } from "@/server/siteCode";
 import { clearLeftovers, removeBlockers, removeSite as removeSiteNow } from "@/server/siteRemove";
+import { viewsBySite } from "@/server/siteViews";
 import { siteLocation } from "@/server/siteLocation";
 
 const codeInput = z.object({
@@ -49,6 +50,7 @@ export const getSites = createServerFn()
   .handler(async ({ context: { user } }) => {
     const rows = await db.select().from(sites).orderBy(asc(sites.code));
     const names = new Map((await db.select().from(companies)).map((c) => [c.id, c.name]));
+    const views = await viewsBySite(env.DB);
     // listFlights already fans out within each site; avoid multiplying that by every site.
     const withFlights = [];
     for (const s of rows) {
@@ -62,6 +64,9 @@ export const getSites = createServerFn()
         companyId: s.companyId,
         place: s.place,
         closedAt: s.closedAt,
+        // Visits from share links, and the last day with one (src/server/siteViews.ts).
+        views: views.get(s.code)?.views ?? 0,
+        lastViewed: views.get(s.code)?.last ?? null,
         flights: flights.length,
         latest: last ? String(last.date) : null,
         // A new upload for the same date is a new address, so no browser shows the old picture.

@@ -1,6 +1,6 @@
-import { Building2, CalendarDays, Layers, MapPin, Settings2 } from "lucide-react";
+import { Building2, CalendarDays, Eye, Layers, MapPin, Settings2 } from "lucide-react";
 import { useState } from "react";
-import { shortDay } from "@/client/lib/projects";
+import { shortDay, viewsText } from "@/client/lib/projects";
 
 export type Project = {
   code: string;
@@ -12,6 +12,9 @@ export type Project = {
   /** The latest flight's picture, or null while there is none. */
   thumb: string | null;
   closedAt: string | null;
+  /** Visits from share links, and the last day with one. */
+  views: number;
+  lastViewed: string | null;
   manage: boolean;
 };
 
@@ -54,19 +57,25 @@ function ProjectCard({ p }: { p: Project }) {
         </h2>
         <p>
           <CalendarDays aria-hidden />
-          {p.latest ? shortDay(p.latest) : "No flights yet"}
+          <span>{p.latest ? shortDay(p.latest) : "No flights yet"}</span>
+          {p.place && (
+            <>
+              <MapPin aria-hidden />
+              <span className="project-place" title={p.place}>
+                {p.place}
+              </span>
+            </>
+          )}
         </p>
         <div className="project-foot">
           <span title={`${p.flights} ${p.flights === 1 ? "flight" : "flights"}`}>
             <Layers aria-hidden />
             {p.flights} {p.flights === 1 ? "flight" : "flights"}
           </span>
-          {p.place && (
-            <span className="project-place" title={p.place}>
-              <MapPin aria-hidden />
-              <span>{p.place}</span>
-            </span>
-          )}
+          <span title={viewsText(p.views, p.lastViewed)}>
+            <Eye aria-hidden />
+            {p.views.toLocaleString("en-US")} {p.views === 1 ? "view" : "views"}
+          </span>
           {p.manage && (
             <a className="project-manage" href={manage} aria-label={`Manage ${p.name}`}>
               <Settings2 aria-hidden />

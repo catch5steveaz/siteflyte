@@ -237,6 +237,8 @@ function Guide() {
             </li>
           </ul>
           <p>
+            The eye on a project's card counts how often clients opened it from a
+            share link; your own visits while signed in don't count.{" "}
             The site appears in your list with a <UI>Manage</UI> button. Manage
             is where everything below happens; clicking the site's name opens
             its map.

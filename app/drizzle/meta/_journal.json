@@ -183,6 +183,13 @@
       "when": 1798255811638,
       "tag": "0025_companies_reports",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "6",
+      "when": 1798269164531,
+      "tag": "0026_views_and_downloads",
+      "breakpoints": true
     }
   ]
 }

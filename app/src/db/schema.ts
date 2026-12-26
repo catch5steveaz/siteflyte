@@ -150,6 +150,33 @@ export const shareLinks = sqliteTable("share_links", {
   lastUsedAt: text("last_used_at"),
 });
 
+// How often a site was opened from a share link or its company's link, by UTC day
+// (src/server/siteViews.ts). Counts only: nothing about who opened it.
+export const siteViews = sqliteTable(
+  "site_views",
+  {
+    siteCode: text("site_code").notNull(),
+    day: text("day").notNull(),
+    views: integer("views").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.siteCode, t.day] })],
+);
+
+// Report files opened or downloaded from a share link (src/server/reportNotice.ts): what the
+// notice emails were sent about. `linkId` is the share link's or company link's id.
+export const reportOpens = sqliteTable(
+  "report_opens",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    siteCode: text("site_code").notNull(),
+    reportId: text("report_id").notNull(),
+    linkId: text("link_id").notNull(),
+    kind: text("kind", { enum: ["open", "download"] }).notNull(),
+    at: text("at").notNull(),
+  },
+  (t) => [index("report_opens_at").on(t.at), index("report_opens_site_code").on(t.siteCode)],
+);
+
 // Saved markups (measurements) on a site's 2D map, shared by everyone who can
 // open the site. `geometry` is a GeoJSON LineString, Polygon or (Marker) Point in lon/lat.
 // `n` is the number shown on the map, per site. `by` is who made it, as shown

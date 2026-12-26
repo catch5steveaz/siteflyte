@@ -45,6 +45,8 @@
     "CONTACT_NAME": "",
     "CONTACT_PHONE": "",
     "CONTACT_EMAIL": "",
+    // Where the email goes when a client opens or downloads a report. Empty: CONTACT_EMAIL, or the owners.
+    "NOTIFY_EMAIL": "",
     // Optional Esri basemap key. Browsers that open a site receive it (they fetch the tiles),
     // so use a basemap-only key limited to this copy's address. Empty: no Esri basemaps.
     "ESRI_KEY": "",

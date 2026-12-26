@@ -148,3 +148,63 @@ export function inviteMail(to: string, origin: string, orgName: string | undefin
     ]),
   };
 }
+
+/** Tells the office that a client got a report (src/server/reportNotice.ts). */
+export function reportMail(
+  to: string,
+  about: {
+    kind: "open" | "download";
+    company: string;
+    site: string;
+    /** The share link's own label: who it was made for. */
+    link: string;
+    title: string;
+    file: string;
+    when: string;
+    /** The site's Manage page. */
+    manage: string;
+  },
+  orgName: string | undefined,
+): Mail {
+  const name = senderName(orgName);
+  const did = about.kind === "download" ? "downloaded" : "opened";
+  const rows: [string, string][] = [
+    ["Client", about.company || "No company set"],
+    ["Share link", about.link],
+    ["Site", about.site],
+    ["File", about.title],
+    ["Filename", about.file],
+    [about.kind === "download" ? "Downloaded" : "Opened", about.when],
+  ];
+  const cell = "padding:12px 16px;border:1px solid #e5e7eb;font-size:15px;text-align:left;vertical-align:top";
+  return {
+    to,
+    subject: `${about.company || about.site} ${did} ${about.title}`.replace(/\s+/g, " ").slice(0, 180),
+    text: [
+      `A client just ${did} a file from the portal.`,
+      "",
+      ...rows.map(([k, v]) => `${k}: ${v}`),
+      "",
+      `The site: ${about.manage}`,
+      "",
+      `Automated notification from the ${name} client portal.`,
+    ].join("\n"),
+    html: `<!doctype html><html><body style="margin:0;padding:16px;background:#ffffff;font-family:Arial,Helvetica,sans-serif;color:#14171c">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px;margin:0 auto;border-collapse:separate;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden">
+<tr><td style="background:#0c0f14;padding:24px 28px">
+<div style="color:#f0a63a;font-size:22px;font-weight:bold;letter-spacing:1px">${esc(name.toUpperCase())}</div>
+<div style="color:#a3a9b3;font-size:14px;padding-top:4px">Client Portal &mdash; ${about.kind === "download" ? "Download" : "Report Opened"} Notification</div>
+</td></tr>
+<tr><td style="background:#f9fafb;padding:28px">
+<p style="margin:0 0 20px;font-size:16px">A client just ${did} a file from the portal.</p>
+<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">${rows
+      .map(
+        ([k, v], i) =>
+          `<tr style="background:${i % 2 ? "#f3f4f6" : "#ffffff"}"><th scope="row" style="${cell};width:28%">${esc(k)}</th><td style="${cell};word-break:break-word">${esc(v)}</td></tr>`,
+      )
+      .join("")}</table>
+<p style="margin:20px 0 0;font-size:14px"><a href="${esc(about.manage)}" style="color:#14407a">Open ${esc(about.site)} in the portal</a></p>
+<p style="margin:16px 0 0;font-size:13px;color:#6b7280">Automated notification from the ${esc(name)} client portal.</p>
+</td></tr></table></body></html>`,
+  };
+}

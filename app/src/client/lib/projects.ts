@@ -29,6 +29,12 @@ export function listProjects<T extends Listed>(
     );
 }
 
+/** What the eye on a card means, in full. */
+export function viewsText(views: number, last: string | null): string {
+  if (!views || !last) return "Not opened from a share link yet";
+  return `Opened ${views.toLocaleString("en-US")} ${views === 1 ? "time" : "times"} from share links, last on ${shortDay(last)}`;
+}
+
 /** "2026-12-03" as "Dec 3, 2026", the same on the server and in every time zone. */
 export function shortDay(iso: string): string {
   const d = new Date(`${iso}T00:00:00Z`);
