@@ -36,10 +36,16 @@ test('3D turn, tilt and zoom keep the target', () => {
   near(moveCamera(eye, at, { zoom: 1 }).eye, [0, -80, 80]);
 });
 
-test('3D tilt never goes under the ground or past straight down', () => {
+test('3D rise goes straight up, with what it looks at', () => {
+  const up = moveCamera(eye, at, { rise: 1 });
+  assert.ok(up.eye[2] > 100 && Math.abs(up.target[2] - up.eye[2] + 100) < 1e-9);
+  near([up.eye[0], up.eye[1]], [0, -100]);
+});
+
+test('3D tilt stops just past level and short of straight down', () => {
   let c = { eye, target: at };
   for (let i = 0; i < 30; i++) c = moveCamera(c.eye, c.target, { tilt: 1 });
-  assert.ok(c.eye[2] > 0);
+  assert.ok(c.eye[2] < 0 && c.eye[2] > -25); // looking up a little (camera.js keeps it above ground)
   for (let i = 0; i < 30; i++) c = moveCamera(c.eye, c.target, { tilt: -1 });
   assert.ok(c.eye[2] > 141 && c.eye[1] < 0);
 });
@@ -53,4 +59,18 @@ test('directions open on this device, and only 3D talks about tilting and piles'
     assert.match(JSON.stringify(navHelp(d, true)), /pile.*Reset camera angle/);
     assert.doesNotMatch(JSON.stringify(navHelp(d, false)), /pile|tilt|Reset/);
   }
+});
+
+test('3D has the Mac shortcuts other drone software uses, and Windows keeps Alt for the browser', () => {
+  const mac = (k, more) => keyAction({ key: k, ...more }, { mac: true }), win = (k, more) => keyAction({ key: k, ...more }, { mac: false });
+  assert.deepEqual(mac('ArrowLeft', { altKey: true }), { pan: [-1, 0] });
+  assert.deepEqual(mac('ArrowLeft', { altKey: true, shiftKey: true }), { turn: 1 });
+  assert.deepEqual(mac('ArrowUp', { altKey: true, shiftKey: true }), { tilt: 1 });
+  assert.deepEqual([mac('=', { metaKey: true }), mac('-', { metaKey: true }), mac('0', { metaKey: true })], [{ zoom: 1 }, { zoom: -1 }, { home: true }]);
+  assert.deepEqual([win('w'), win('d'), win('0')], [{ pan: [0, 1] }, { pan: [1, 0] }, { home: true }]);
+  assert.equal(win('ArrowLeft', { altKey: true }), null);
+  assert.equal(win('-', { ctrlKey: true }), null);
+  assert.equal(mac('s', { metaKey: true }), null);
+  assert.equal(keyAction({ key: 'w' }), null); // not in 2D
+  assert.equal(keyAction({ key: '=', metaKey: true }), null);
 });

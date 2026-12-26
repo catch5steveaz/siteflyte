@@ -10,12 +10,15 @@ import Rotate from 'ol/control/Rotate.js';
 
 const TURN = Math.PI / 18; // one key press: 10 degrees
 const PAN_PX = 128;
+const KEY_MS = 170; // in 3D: how long one step of a key takes
 
 /**
  * What a key press asks for: { pan: [right, forward] }, { turn: 1 left | -1 right },
  * { tilt: 1 up | -1 down }, { zoom: 1 in | -1 out }, { mode: true } for R, or null.
  */
-export function keyAction(e) {
+export function keyAction(e, three = null) {
+  const only3d = three && keyAction3d(e, three.mac);
+  if (only3d) return only3d;
   if (e.ctrlKey || e.metaKey || e.altKey) return null; // the browser's own shortcuts
   const arrow = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
   if (arrow) return !e.shiftKey ? { pan: arrow } : arrow[0] ? { turn: -arrow[0] } : { tilt: arrow[1] };
@@ -25,14 +28,31 @@ export function keyAction(e) {
   return null;
 }
 
+/**
+ * The 3D view's extra keys: W A S D slide the view; on a Mac also Option + arrows (slide), Option +
+ * Shift + arrows (spin and tilt) and Command + plus, minus and 0 (zoom in, out, whole site). Not on
+ * Windows, where Alt + left arrow is the browser's Back.
+ */
+function keyAction3d(e, mac) {
+  const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
+  const wasd = { w: [0, 1], a: [-1, 0], s: [0, -1], d: [1, 0] }[e.key.toLowerCase()];
+  if (wasd && plain && !e.shiftKey) return { pan: wasd };
+  if (e.key === '0' && plain) return { home: true };
+  if (!mac || e.ctrlKey) return null;
+  if (e.altKey && !e.metaKey && e.key.startsWith('Arrow')) return keyAction({ key: e.key, shiftKey: e.shiftKey });
+  if (e.metaKey && !e.altKey && ['+', '=', '-', '_'].includes(e.key)) return keyAction({ key: e.key });
+  if (e.metaKey && !e.altKey && e.key === '0') return { home: true };
+  return null;
+}
+
 /** Calls `act` with each navigation key, unless the person is typing or in a control or dialog. */
-function onKeys(act) {
+function onKeys(act, three = null) {
   window.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || document.querySelector('dialog[open]')) return;
     if (e.target.closest?.('input, textarea, select, [contenteditable], [role=radiogroup], [role=slider]')) return;
-    const a = keyAction(e);
+    const a = keyAction(e, three);
     if (!a || (a.mode && e.repeat)) return;
-    if (act(a) !== false) e.preventDefault();
+    if (act(a, e) !== false) e.preventDefault();
   });
 }
 
@@ -97,12 +117,17 @@ export function setupNav2d(map) {
   });
 }
 
+// From straight down: 90 degrees is level with the ground, and a little more looks up at a pile.
+export const MAX_TILT = (98 * Math.PI) / 180;
+const LOW = (65 * Math.PI) / 180;
+const tiltOf = (eye, target) => Math.atan2(Math.hypot(eye[0] - target[0], eye[1] - target[1]), eye[2] - target[2]);
+
 /** [dx, dy] turned by `angle` counterclockwise. */
 const turned = (x, y, a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
 
 /**
  * Where a key puts the 3D camera: `eye` and `target` are [x, y, z] with z up. Pure, for the tests.
- * Turning and tilting go round the target; tilting stops short of straight down and of the ground.
+ * Turning and tilting go round the target; tilting stops short of straight down and just past level.
  */
 export function moveCamera(eye, target, a) {
   let [dx, dy, dz] = eye.map((v, i) => v - target[i]);
@@ -115,12 +140,16 @@ export function moveCamera(eye, target, a) {
     const [mx, my] = [(fx * a.pan[1] + fy * a.pan[0]) * step, (fy * a.pan[1] - fx * a.pan[0]) * step];
     return { eye: [eye[0] + mx, eye[1] + my, eye[2]], target: [target[0] + mx, target[1] + my, target[2]] };
   }
-  if (a.zoom) { const k = a.zoom > 0 ? 0.8 : 1.25; [dx, dy, dz] = [dx * k, dy * k, dz * k]; }
+  if (a.rise) {
+    const up = far * 0.12 * a.rise;
+    return { eye: [eye[0], eye[1], eye[2] + up], target: [target[0], target[1], target[2] + up] };
+  }
+  if (a.zoom) { const k = 0.8 ** a.zoom; [dx, dy, dz] = [dx * k, dy * k, dz * k]; }
   if (a.turn) [dx, dy] = turned(dx, dy, a.turn * TURN);
   if (a.tilt) {
     // "Up" raises the view toward the horizon.
     const now = Math.atan2(flat, dz);
-    const next = Math.min(Math.PI / 2 - 0.02, Math.max(0.01, now + a.tilt * TURN));
+    const next = Math.min(MAX_TILT, Math.max(0.01, now + a.tilt * TURN));
     const [ux, uy] = flat > far * 1e-6 ? [dx / flat, dy / flat] : [0, -1];
     [dx, dy, dz] = [ux * Math.sin(next) * far, uy * Math.sin(next) * far, Math.cos(next) * far];
   }
@@ -132,15 +161,25 @@ export function moveCamera(eye, target, a) {
  * turns and tilts the view round the middle of the screen, marked by a ring; the Rotate / Move
  * switch (or R) makes it slide the view instead. The right button, or Shift, does the other one.
  */
-export function setupNav3d({ controls, camera, target, bar, MOUSE, TOUCH, beforeTurn = () => {} }) {
-  let turning = false; // one pivot per run of key presses
-  window.addEventListener('keyup', () => { turning = false; });
+export function setupNav3d({ controls, camera, target, bar, go, goHome, MOUSE, TOUCH, beforeTurn = () => {} }) {
+  // From above, sliding the view goes across the site. Seen from the side, up and down go up and
+  // down, and zooming goes straight at the cursor instead of tipping toward the ground.
+  const low = () => tiltOf(camera.position.toArray(), controls.target.toArray()) > LOW;
+  const setPan = () => { controls.screenSpacePanning = low(); };
+  let wheel = 0;
+  target.addEventListener('wheel', (e) => {
+    // Zooming closes in on the turning point and stops there, so each go gets a fresh one.
+    if (e.timeStamp - wheel > 250) { const b = target.getBoundingClientRect(); beforeTurn(e.clientX - b.left, e.clientY - b.top); }
+    wheel = e.timeStamp;
+    setPan();
+  }, { capture: true, passive: true });
   controls.zoomToCursor = true;
 
   const ring = document.createElement('div');
   ring.className = 'cam-ring';
   ring.hidden = true;
   target.append(ring);
+  target.classList.add('cam-grab');
 
   const group = document.createElement('div');
   group.className = 'cam-modes';
@@ -167,19 +206,49 @@ export function setupNav3d({ controls, camera, target, bar, MOUSE, TOUCH, before
     if (e.pointerType === 'touch') turns = ++fingers === 1 ? rotate : !rotate;
     else turns = e.button === 1 || rotate === ((e.button === 0) !== (e.shiftKey || e.ctrlKey || e.metaKey));
     if (turns && (fingers < 2)) beforeTurn();
+    setPan();
     ring.hidden = !turns;
   }, true);
   for (const type of ['pointerup', 'pointercancel'])
     window.addEventListener(type, (e) => { if (e.pointerType === 'touch') fingers = Math.max(0, fingers - 1); if (!fingers) ring.hidden = true; }, true);
-  onKeys((a) => {
+  // Keys glide for as long as they are held; a tap is one step.
+  const down = new Map(); // key code -> { a, done, held }
+  let frame = null, last = 0;
+  const run = (now) => {
+    const size = Math.min(now - last, 100) / KEY_MS;
+    last = now;
+    let at = { eye: camera.position.toArray(), target: controls.target.toArray() };
+    for (const [code, k] of down) {
+      const part = k.held ? size : Math.min(size, 1 - k.done);
+      if (part > 0) {
+        let [what, v] = Object.entries(k.a)[0];
+        if (what === 'pan' && k.arrow && v[1] && tiltOf(at.eye, at.target) > LOW) [what, v] = ['rise', v[1]];
+        at = moveCamera(at.eye, at.target, { [what]: Array.isArray(v) ? v.map((n) => n * part) : v * part });
+        k.done += part;
+      }
+      if (!k.held && k.done >= 1) down.delete(code);
+    }
+    go(at);
+    frame = down.size ? requestAnimationFrame(run) : null;
+  };
+  const letGo = (code) => { for (const [c, k] of down) if (code === undefined || c === code) k.held = false; };
+  window.addEventListener('keyup', (e) => letGo(e.key === 'Meta' || e.key === 'Alt' ? undefined : e.code));
+  window.addEventListener('blur', () => letGo());
+  onKeys((a, e) => {
     if (a.mode) return set(!rotate);
-    if ((a.turn || a.tilt) && !turning) { beforeTurn(); turning = true; }
-    const next = moveCamera(camera.position.toArray(), controls.target.toArray(), a);
-    camera.position.fromArray(next.eye);
-    controls.target.fromArray(next.target);
-    controls.update();
-  });
+    if (a.home) return goHome();
+    const turns = (k) => k.a.turn || k.a.tilt;
+    if (turns({ a }) && ![...down.values()].some(turns)) beforeTurn();
+    // A Mac never says when a key let go while Command is down, so those are a step at a time.
+    const was = down.get(e.code);
+    if (was?.held && Object.keys(was.a)[0] === Object.keys(a)[0]) return;
+    down.set(e.code, { a, done: 0, held: !e.metaKey, arrow: e.key.startsWith('Arrow') });
+    if (!frame) { last = performance.now(); frame = requestAnimationFrame(run); }
+  }, { mac: isMac() });
 }
+
+/** Whether this is a Mac (or an iPad with a keyboard). */
+const isMac = () => /mac/i.test(navigator.userAgentData?.platform ?? navigator.platform ?? '');
 
 /** The directions for each kind of device: [what, how, keys]. */
 export function navHelp(device, three) {
@@ -191,13 +260,16 @@ export function navHelp(device, three) {
   }[device];
   const key = (k) => (device === 'phone' ? [] : [k]);
   if (three) {
-    const other = device === 'phone' ? 'slide two fingers together' : device === 'mac' ? 'hold Shift while you drag' : 'drag with the right button';
+    const other = device === 'phone' ? 'slide two fingers together' : device === 'mac' ? 'press the trackpad with two fingers and drag' : 'drag with the right button';
+    const keys = device === 'mac'
+      ? { spin: 'Option + Shift + arrow keys', zoom: 'Command + plus or minus', move: 'Option + arrow keys, or W A S D', all: 'Command + 0' }
+      : { spin: 'Shift + arrow keys', zoom: '+ and −', move: 'Arrow keys, or W A S D', all: '0' };
     return [
-      ['Spin and tilt', `${device === 'phone' ? 'Drag with one finger' : press}. Left and right spins, up and down tilts`, ...key('Shift + arrow keys')],
-      ['Zoom', zoom, ...key('+ and −')],
-      ['Move', `Choose “Move” at the bottom, or ${other}`, ...key('Arrow keys')],
+      ['Spin and tilt', `${device === 'phone' ? 'Drag with one finger' : press}. Left and right spins, up and down tilts`, ...key(keys.spin)],
+      ['Zoom', device === 'mac' ? 'Slide two fingers up or down, or pinch' : zoom, ...key(keys.zoom)],
+      ['Move', `Choose “Move” at the bottom, or ${other}. From the side, up and down raise and lower you`, ...key(keys.move)],
       ['Go to a pile', `${device === 'phone' ? 'Double-tap' : 'Double-click'} it to bring it to the middle, then spin around it`],
-      ['Lost?', '“Reset camera angle” at the bottom puts the angle back. “Whole site” shows everything'],
+      ['Lost?', '“Reset camera angle” at the bottom puts the angle back. “Whole site” shows everything', ...key(keys.all)],
     ];
   }
   return [

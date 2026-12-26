@@ -253,3 +253,6 @@ body.no-measure #markups-label, body.no-measure #measure-list, body.no-measure #
 .nav-tabs button:focus-visible { outline:2px solid #fff; outline-offset:-2px; }
 @media (min-width:701px) { body.details-open .cam-bar { left:calc(50% - 150px); } }
 @media (min-width:701px) and (max-width:1330px) { body.details-open .cam-bar { flex-wrap:wrap; justify-content:center; width:330px; } }
+/* The hand over the 3D view: open, and closed while dragging. A measuring tool keeps its own cross. */
+.cam-grab canvas { cursor:grab; }
+.cam-grab:active canvas { cursor:grabbing; }

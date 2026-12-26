@@ -29,7 +29,14 @@ export const headingOf = (eye, target) => ((Math.atan2(target[0] - eye[0], targe
  * `home()` gives the whole-site view; `surfaceAt(x, y)` the ground under a point of the view, as
  * [x, y, z] or null. Returns { center, pivot } for the rest of the page.
  */
-export function setupCamera({ controls, camera, instance, host, home, surfaceAt, idle }) {
+export function setupCamera({ controls, camera, instance, host, home, surfaceAt, groundAt = () => null, clearance = 0, idle }) {
+  // Never in or under the ground: the camera and what it looks at are lifted together, so tilting on
+  // from ground level looks up instead of digging in.
+  controls.addEventListener('change', () => {
+    const ground = groundAt(camera.position.x, camera.position.y);
+    const lift = ground === null ? 0 : ground + clearance - camera.position.z;
+    if (lift > 0) { camera.position.z += lift; controls.target.z += lift; camera.updateMatrixWorld(); }
+  });
   const eye = () => camera.position.toArray(), target = () => controls.target.toArray();
   const go = (v) => {
     // First let go of what is left of a drag's glide, or it would turn the new view.
@@ -41,9 +48,12 @@ export function setupCamera({ controls, camera, instance, host, home, surfaceAt,
     controls.enableDamping = true;
     instance.notifyChange(camera);
   };
-  /** Puts the turning point on the ground in the middle of the screen. The picture does not move. */
-  function pivot() {
-    const p = surfaceAt(host.clientWidth / 2, host.clientHeight / 2);
+  /**
+   * Puts the turning point on the ground in the middle of the screen (or, with sky there, as far off
+   * as the ground at x, y). The picture does not move.
+   */
+  function pivot(x, y) {
+    const p = surfaceAt(host.clientWidth / 2, host.clientHeight / 2) ?? (x === undefined ? null : surfaceAt(x, y));
     if (!p) return;
     const e = eye(), t = target();
     const far = Math.hypot(...t.map((v, i) => v - e[i])), to = Math.hypot(...p.map((v, i) => v - e[i]));
@@ -100,6 +110,14 @@ export function setupCamera({ controls, camera, instance, host, home, surfaceAt,
   compass.innerHTML = '<svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><g><path d="M20 13 L25 27 L20 24 L15 27 Z" fill="#c4120e"/><text x="20" y="11" text-anchor="middle" font-size="10" font-weight="700" font-family="system-ui, sans-serif" fill="#14171c">N</text></g></svg>';
   compass.onclick = () => { pivot(); go(moveCamera(eye(), target(), { turn: headingOf(eye(), target()) / 10 })); };
   host.append(bar, compass);
+  // With only sky in view Giro3D has nothing to set the near and far planes by, and the camera can no
+  // longer turn a spot on screen into a direction: zooming at the cursor would lose the camera.
+  instance.addEventListener('after-render', () => {
+    if (camera.near < camera.far && camera.projectionMatrixInverse.elements.every(Number.isFinite)) return;
+    camera.near = Math.max(1e-3, clearance / 50);
+    camera.far = camera.near * 1e6;
+    camera.updateProjectionMatrix();
+  });
   const needle = compass.querySelector('g');
   instance.addEventListener('after-render', () => needle.setAttribute('transform', `rotate(${-headingOf(eye(), target())} 20 20)`));
 

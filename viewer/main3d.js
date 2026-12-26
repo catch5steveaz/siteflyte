@@ -1,10 +1,11 @@
 import { Vector3, Plane, MOUSE, TOUCH } from 'three';
-import { setupNav3d, setupNavHelp } from './nav.js';
+import { MAX_TILT, setupNav3d, setupNavHelp } from './nav.js';
 import { setupCamera, wholeView } from './camera.js';
 import { addTerrain, surfaceThreshold } from './terrain.js';
 import { MapControls } from 'three/examples/jsm/controls/MapControls.js';
 import Instance from '@giro3d/giro3d/core/Instance.js';
 import CoordinateSystem from '@giro3d/giro3d/core/geographic/CoordinateSystem.js';
+import Coordinates from '@giro3d/giro3d/core/geographic/Coordinates.js';
 import PointCloud from '@giro3d/giro3d/entities/PointCloud.js';
 import COPCSource from '@giro3d/giro3d/sources/COPCSource.js';
 import Tiles3D from '@giro3d/giro3d/entities/Tiles3D.js';
@@ -186,10 +187,16 @@ function frame(box, z, sizeText) {
   const controls = new MapControls(cam, instance.domElement);
   controls.target.fromArray(start.target);
   controls.enableDamping = true;
-  controls.maxPolarAngle = Math.PI / 2 - 0.02; // never under the ground
+  controls.maxPolarAngle = MAX_TILT;
   const surfaceAt = (x, y) => measure.surfaceAt(x, y);
-  const { pivot, bar } = setupCamera({ controls, camera: cam, instance, host, home, surfaceAt, idle: () => measure.idle() });
-  setupNav3d({ controls, camera: cam, target: host, bar, MOUSE, TOUCH, beforeTurn: pivot });
+  // The surface under a spot; off its edge, or with points only, the lowest height there is.
+  const lowest = Math.min(...sets.flatMap((s) => [s.terrain?.z?.[0], s.box?.min.z]).filter(Number.isFinite));
+  const groundAt = (x, y) => {
+    const heights = sets.filter((s) => s.terrain).flatMap((s) => s.terrain.map.getElevation({ coordinates: new Coordinates(crs, x, y) }).samples.sort((a, b) => a.resolution - b.resolution).slice(0, 1).map((h) => h.elevation));
+    return heights.length ? Math.max(...heights) : Number.isFinite(lowest) ? lowest : null;
+  };
+  const { pivot, bar, go } = setupCamera({ controls, camera: cam, instance, host, home, surfaceAt, groundAt, clearance: 5 / siteDef.vToFt, idle: () => measure.idle() });
+  setupNav3d({ controls, camera: cam, target: host, bar, go, goHome: () => go(home()), MOUSE, TOUCH, beforeTurn: pivot });
   instance.view.setControls(controls);
   instance.notifyChange(cam);
   $('info').textContent = sizeText;
