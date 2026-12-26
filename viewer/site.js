@@ -161,7 +161,15 @@ export function decorateHeader(site) {
   const header = document.querySelector('header');
   const link = (href, text, css) => { const a = document.createElement('a'); a.href = href; a.textContent = text; a.style.cssText = `color:var(--accent);white-space:nowrap;${css}`; header.append(a); return a; };
   // The site's report files, when there are any this viewer may open.
-  if (site.reports && !/\/reports(\.html)?$/.test(location.pathname)) link(`./reports.html?data=${DATA_BASE}`, 'Reports', 'margin-left:8px').id = 'to-reports';
+  if (site.reports && !/\/reports(\.html)?$/.test(location.pathname)) {
+    // A solid button beside 2D | 3D, so clients see it at once.
+    const a = document.createElement('a');
+    a.id = 'to-reports';
+    a.href = `./reports.html?data=${DATA_BASE}`;
+    a.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2.5H6a1.5 1.5 0 0 0-1.5 1.5v16A1.5 1.5 0 0 0 6 21.5h12a1.5 1.5 0 0 0 1.5-1.5V8z M14 2.5V8h5.5 M8.5 13h7 M8.5 17h7"/></svg>Reports';
+    const views = header.querySelector('.view-switch');
+    if (views) views.after(a); else header.append(a);
+  }
   // Opened from a company's link: the way back to its other sites.
   const company = /^\/c\/[^/]+/.exec(DATA_BASE);
   if (company) link(company[0], 'All sites', 'margin-left:auto');

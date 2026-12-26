@@ -294,6 +294,12 @@ body.no-measure #markups-label, body.no-measure #markup-fades, body.no-measure #
 .view-switch > a:hover { background:#262b33; }
 .view-switch > a:focus-visible { outline:2px solid #fff; outline-offset:-3px; }
 @media (max-width:600px) { .view-switch > * { padding:8px 10px; } }
+/* The Reports button beside it. */
+.topbar #to-reports { display:inline-flex; align-items:center; gap:6px; flex:none; padding:9px 15px; border-radius:7px; background:var(--accent); color:var(--on-accent); font-weight:700; line-height:1; text-decoration:none; white-space:nowrap; }
+.topbar #to-reports:hover { filter:brightness(1.12); }
+.topbar #to-reports:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+/* On a phone the date is on the timeline just below, so the buttons get its room. */
+@media (max-width:600px) { .topbar #to-reports { padding:9px 10px; } .topbar:has(#to-reports) :is(.sep, #flight) { display:none; } body:not(.photos-page) .topbar #site-name { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } }
 /* In place of a black screen when a date has nothing to show in 3D. */
 .no-3d { grid-area:map; align-self:center; justify-self:center; z-index:4; max-width:min(440px, calc(100% - 64px)); padding:22px 24px; border:1px solid var(--line); border-radius:10px; background:var(--panel); text-align:center; }
 .no-3d[hidden] { display:none; }
