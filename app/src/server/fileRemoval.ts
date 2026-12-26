@@ -10,11 +10,11 @@ import { deletePrefix } from "./trash";
 
 type Env = { DB: D1Database; files: R2Bucket };
 
-const FOLDER = { panoramas: "panos", overlays: "overlays" } as const;
+const FOLDER = { panoramas: "panos", overlays: "overlays", site_reports: "reports" } as const;
 export type FileTable = keyof typeof FOLDER;
 
 /** One item's folder, and nothing wider: the only thing ever deleted from this list. */
-const ONE_ITEM = /^sites\/[^/]+\/(panos|overlays)\/[^/]+\/$/;
+const ONE_ITEM = /^sites\/[^/]+\/(panos|overlays|reports)\/[^/]+\/$/;
 
 export const itemFolder = (table: FileTable, site: string, id: string) =>
   `sites/${site.toLowerCase()}/${FOLDER[table]}/${id}/`;
@@ -71,7 +71,7 @@ export async function retryRemovals(env: Env, cap: number) {
   const counts = { folders: 0, objects: 0, failed: 0 };
   for (const { prefix } of rows.results) {
     const [, , folder, id] = prefix.split("/");
-    const table = folder === "panos" ? "panoramas" : "overlays";
+    const table = (Object.keys(FOLDER) as FileTable[]).find((t) => FOLDER[t] === folder) ?? "overlays";
     if (id && (await env.DB.prepare(`SELECT 1 FROM ${table} WHERE id = ?`).bind(id).first())) {
       await env.DB.prepare(`DELETE FROM file_removals WHERE prefix = ?`).bind(prefix).run();
       continue;

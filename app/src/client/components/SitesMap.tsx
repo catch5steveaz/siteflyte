@@ -11,6 +11,7 @@ export type MapSite = {
   code: string;
   name: string;
   client: string | null;
+  place: string;
   flights: number;
   latest: string | null;
   manage: boolean;
@@ -52,7 +53,7 @@ export function SitesMap({ sites }: { sites: MapSite[] }) {
     const q = query.trim().toLowerCase();
     if (!q) return sites;
     return sites.filter((s) =>
-      [s.name, s.code, s.client ?? ""].some((v) => v.toLowerCase().includes(q)),
+      [s.name, s.code, s.client ?? "", s.place].some((v) => v.toLowerCase().includes(q)),
     );
   }, [sites, query]);
 
@@ -191,7 +192,7 @@ export function SitesMap({ sites }: { sites: MapSite[] }) {
                   </Text>
                 </span>
                 <Text type="supporting" color="secondary" maxLines={1}>
-                  {(s.client ? `${s.client} · ` : "") +
+                  {[s.client, s.place, ""].filter((v, i) => v || i === 2).join(" · ") +
                     (s.flights === 0
                       ? "No flights yet"
                       : `${s.flights} flight${s.flights === 1 ? "" : "s"} · latest ${s.latest}`)}

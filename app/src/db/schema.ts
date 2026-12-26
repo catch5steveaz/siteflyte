@@ -24,9 +24,43 @@ export const pilots = sqliteTable("pilots", {
     .default(sql`(current_timestamp)`),
 });
 
+// A client company with one or more sites (src/server/companies.ts). Its share links open all of them.
+export const companies = sqliteTable("companies", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  createdBy: text("created_by").notNull(),
+  createdAt: text("created_at")
+    .notNull()
+    .default(sql`(current_timestamp)`),
+});
+
+// Share links for a whole company: anyone with the link sees every site that is in the company at
+// that moment, no sign-in. The same rules as a site's share_links below.
+export const companyLinks = sqliteTable(
+  "company_links",
+  {
+    id: text("id").primaryKey(),
+    companyId: text("company_id").notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
+    label: text("label").notNull(),
+    mode: text("mode", { enum: ["view", "edit", "public"] }).notNull().default("view"),
+    enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
+    expiresAt: text("expires_at"),
+    createdBy: text("created_by").notNull(),
+    createdAt: text("created_at")
+      .notNull()
+      .default(sql`(current_timestamp)`),
+    lastUsedAt: text("last_used_at"),
+  },
+  (t) => [index("company_links_company_id").on(t.companyId)],
+);
+
 export const sites = sqliteTable("sites", {
   code: text("code").primaryKey(),
   name: text("name").notNull(),
+  // The company it belongs to, or null; and where it is, in words ("Buckeye, AZ").
+  companyId: text("company_id"),
+  place: text("place").notNull().default(""),
   client: text("client"),
   // The site's coordinate system, set once (the first flight
   // upload claims it). All null until then. The claim is provisional until the job that
@@ -117,7 +151,7 @@ export const shareLinks = sqliteTable("share_links", {
 });
 
 // Saved markups (measurements) on a site's 2D map, shared by everyone who can
-// open the site. `geometry` is a GeoJSON LineString or Polygon in lon/lat.
+// open the site. `geometry` is a GeoJSON LineString, Polygon or (Marker) Point in lon/lat.
 // `n` is the number shown on the map, per site. `by` is who made it, as shown
 // to viewers (a link's label, or the organization's name).
 export const markups = sqliteTable(
@@ -126,7 +160,7 @@ export const markups = sqliteTable(
     id: text("id").primaryKey(),
     siteCode: text("site_code").notNull(),
     n: integer("n").notNull(),
-    kind: text("kind", { enum: ["Distance", "Area", "Volume"] }).notNull(),
+    kind: text("kind", { enum: ["Distance", "Area", "Volume", "Marker", "Line"] }).notNull(),
     geometry: text("geometry").notNull(),
     label: text("label").notNull(),
     detail: text("detail").notNull(),
@@ -237,6 +271,29 @@ export const photoIssues = sqliteTable(
     deletedBy: text("deleted_by"),
   },
   (t) => [index("photo_issues_site_code").on(t.siteCode)],
+);
+
+// Report files filed under a site (src/server/reports.ts), such as a stockpile report. The file is
+// in R2 at sites/<code>/reports/<id>/file.
+export const siteReports = sqliteTable(
+  "site_reports",
+  {
+    id: text("id").primaryKey(),
+    siteCode: text("site_code").notNull(),
+    title: text("title").notNull(),
+    fileName: text("file_name").notNull(),
+    size: integer("size").notNull(),
+    // The day the report is about, "2026-10-13".
+    date: text("date").notNull(),
+    createdBy: text("created_by").notNull(),
+    createdAt: text("created_at")
+      .notNull()
+      .default(sql`(current_timestamp)`),
+    // Hidden once set; an owner can restore it for 30 days (src/server/itemTrash.ts).
+    deletedAt: text("deleted_at"),
+    deletedBy: text("deleted_by"),
+  },
+  (t) => [index("site_reports_site_code").on(t.siteCode)],
 );
 
 // Plan overlays: drawings laid over the map (src/server/overlays.ts). They belong to the

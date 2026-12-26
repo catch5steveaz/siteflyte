@@ -36,7 +36,9 @@ SiteFlyte runs on Cloudflare and nowhere else. A copy needs:
 
 This is Top Flight Aerial's changed version of SiteFlyte (December 2026). It adds the company's
 branding, a photo inspection page (`viewer/photos.html`) where issues are marked on photos with
-a severity from 1 to 5, and a printable issue report (`viewer/report.html`).
+a severity from 1 to 5, a printable issue report (`viewer/report.html`), labeled markers and
+lines, Virtual Surveyor style navigation, report files per site, and companies: one share link
+(`/c/<token>`) that opens all of a client's sites (`viewer/sites.html`).
 
 ## What is here
 
@@ -364,7 +366,7 @@ A share link opens one site with no sign-in. Whoever makes it picks one of three
 | Kind | Shows | Can change |
 | --- | --- | --- |
 | Public | Flights (maps and 3D views), photos, panoramas, video and the client logo. No plans, no markups. | Nothing |
-| View only | Everything a public link shows, plus plans and saved markups. | Nothing |
+| View only | Everything a public link shows, plus plans, saved markups, photo issues and reports. | Nothing |
 | Can mark up | Everything a view-only link shows. | Adds and changes markups |
 
 A new link lasts one year unless its maker picks 30 days, 90 days or "No expiry"; the list

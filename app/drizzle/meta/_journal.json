@@ -176,6 +176,13 @@
       "when": 1798253151368,
       "tag": "0024_photo_issues",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1798255811638,
+      "tag": "0025_companies_reports",
+      "breakpoints": true
     }
   ]
 }

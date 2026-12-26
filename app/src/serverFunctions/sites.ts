@@ -4,9 +4,10 @@ import { env } from "cloudflare:workers";
 import { asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { shareLinks, siteEvents, sites } from "@/db/schema";
+import { companies, shareLinks, siteEvents, sites } from "@/db/schema";
 import { isOwner, siteAccess } from "@/server/access";
-import { hashToken, listFlights, shareExpiry } from "@/server/data";
+import { requireCompany } from "@/server/companies";
+import { hashToken, listFlights, newShareToken, shareExpiry } from "@/server/data";
 import type { AppUser } from "@/server/session";
 import { dbTime, setSiteClosed } from "@/server/siteClosed";
 import { listDeletedItems, purgeItem, restoreItem } from "@/server/itemTrash";
@@ -21,6 +22,12 @@ const codeInput = z.object({
     .trim()
     .regex(/^[A-Za-z0-9]{4}$/, "A site code is 4 letters or digits"),
 });
+
+/** Which company a site is in (null for none) and where it is, in words. */
+const placing = {
+  companyId: z.string().uuid().nullable().default(null),
+  place: z.string().trim().max(80).default(""),
+};
 
 /** Signed-in staff manage every site that exists. */
 async function requireManager(user: AppUser, code: string) {
@@ -40,6 +47,7 @@ export const getSites = createServerFn()
   .middleware([ensureUserMiddleware])
   .handler(async ({ context: { user } }) => {
     const rows = await db.select().from(sites).orderBy(asc(sites.code));
+    const names = new Map((await db.select().from(companies)).map((c) => [c.id, c.name]));
     // listFlights already fans out within each site; avoid multiplying that by every site.
     const withFlights = [];
     for (const s of rows) {
@@ -48,7 +56,10 @@ export const getSites = createServerFn()
       withFlights.push({
         code: s.code,
         name: s.name,
-        client: s.client,
+        // `client` is the free text older sites were given, before there were companies.
+        client: (s.companyId && names.get(s.companyId)) || s.client,
+        companyId: s.companyId,
+        place: s.place,
         closedAt: s.closedAt,
         flights: flights.length,
         latest: last ? String(last.date) : null,
@@ -62,6 +73,7 @@ export const getSites = createServerFn()
       owner: isOwner(user),
       email: user.email,
       sites: withFlights,
+      companies: [...names].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)),
     };
   });
 
@@ -70,7 +82,7 @@ export const createSite = createServerFn({ method: "POST" })
   .validator(
     codeInput.extend({
       name: z.string().trim().min(2).max(120),
-      client: z.string().trim().max(120).optional(),
+      ...placing,
     }),
   )
   .handler(async ({ data, context: { user } }) => {
@@ -79,6 +91,7 @@ export const createSite = createServerFn({ method: "POST" })
       where: eq(sites.code, code),
     });
     if (existing) throw new Error(`${code} already exists.`);
+    if (data.companyId) await requireCompany(env.DB, data.companyId);
     await clearLeftovers(env, code);
     // The site and its "created" event go in together: the count of sites for a month is
     // worked out from site_events (scripts/sites-lib.mjs).
@@ -87,13 +100,28 @@ export const createSite = createServerFn({ method: "POST" })
       db.insert(sites).values({
         code,
         name: data.name,
-        client: data.client || null,
+        companyId: data.companyId,
+        place: data.place,
         createdBy: user.email,
         createdAt: at,
       }),
       db.insert(siteEvents).values({ siteCode: code, kind: "created", at, by: user.email }),
     ]);
     return { code };
+  });
+
+/** A site's name, company and place. Moving it to a company shows it to that company's links. */
+export const updateSite = createServerFn({ method: "POST" })
+  .middleware([ensureUserMiddleware])
+  .validator(codeInput.extend({ name: z.string().trim().min(2).max(120), ...placing }))
+  .handler(async ({ data, context: { user } }) => {
+    await requireManager(user, data.code);
+    if (data.companyId) await requireCompany(env.DB, data.companyId);
+    await db
+      .update(sites)
+      .set({ name: data.name, companyId: data.companyId, place: data.place })
+      .where(eq(sites.code, data.code.toUpperCase()));
+    return { ok: true };
   });
 
 /** One site, for the site page. Unknown and not-yours look the same. */
@@ -114,7 +142,8 @@ export const getSite = createServerFn()
       manage,
       // Only an owner may close or reopen a site.
       owner: isOwner(user),
-      site: { code: site.code, name: site.name, client: site.client, closedAt: site.closedAt },
+      site: { code: site.code, name: site.name, client: site.client, companyId: site.companyId, place: site.place, closedAt: site.closedAt },
+      companies: await db.select({ id: companies.id, name: companies.name }).from(companies).orderBy(asc(companies.name)),
       flights: flights.map((f) => ({
         dir: String(f.dir),
         date: String(f.date),
@@ -221,7 +250,7 @@ export const purgeDeletedFlight = createServerFn({ method: "POST" })
  */
 export const restoreDeletedItem = createServerFn({ method: "POST" })
   .middleware([ensureOwnerMiddleware])
-  .validator(trashInput.extend({ source: z.enum(["media", "plan", "markup", "issue"]) }))
+  .validator(trashInput.extend({ source: z.enum(["media", "plan", "markup", "issue", "report"]) }))
   .handler(async ({ data }) => {
     await restoreItem(env.DB, data.source, data.code, data.id);
     return { ok: true };
@@ -230,7 +259,7 @@ export const restoreDeletedItem = createServerFn({ method: "POST" })
 /** Removes a deleted photo, panorama, video, plan or markup for good, ahead of its 30 days. Owners only. */
 export const purgeDeletedItem = createServerFn({ method: "POST" })
   .middleware([ensureOwnerMiddleware])
-  .validator(trashInput.extend({ source: z.enum(["media", "plan", "markup", "issue"]) }))
+  .validator(trashInput.extend({ source: z.enum(["media", "plan", "markup", "issue", "report"]) }))
   .handler(async ({ data }) => {
     await purgeItem(env, data.source, data.code, data.id);
     return { ok: true };
@@ -254,11 +283,7 @@ export const createShare = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context: { user } }) => {
     await requireManager(user, data.code);
-    const bytes = crypto.getRandomValues(new Uint8Array(24));
-    const token = btoa(String.fromCharCode(...bytes))
-      .replace(/\+/g, "-")
-      .replace(/\//g, "_")
-      .replace(/=+$/, "");
+    const token = newShareToken();
     await db.insert(shareLinks).values({
       id: crypto.randomUUID(),
       siteCode: data.code.toUpperCase(),

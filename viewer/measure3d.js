@@ -5,6 +5,7 @@
 //   [lon, lat, z] per point, z in the site's vertical units; one made in 2D has no z and is laid on
 //   the DSM here. A volume made here uses its picked heights for the base, in 2D too.
 // - The math and wording come from measure.js / volume.js, and the runs from measurerun.js, shared with 2D.
+import { isLineKind, isMark, kindColor, listLabel, mapLabel } from './marks.js';
 import { Group, Points, BufferGeometry, Float32BufferAttribute, PointsMaterial, Vector2, Vector3 } from 'three';
 import { Line2 } from 'three/examples/jsm/lines/Line2.js';
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js';
@@ -19,7 +20,7 @@ import { setupMarkupLayer, HIDDEN_NOTE } from './markuplayer.js';
 const SAVED = '#ffcc00', SCRATCH = '#4fd1ff', DRAFT = '#ffffff';
 const PALETTE = [
   ['#ffcc00', 'Yellow'], ['#ff8c1a', 'Orange'], ['#ff3b30', 'Red'], ['#ff4fd8', 'Pink'],
-  ['#a970ff', 'Purple'], ['#4fd1ff', 'Blue'], ['#34c759', 'Green'], ['#ffffff', 'White'], ['#000000', 'Black'],
+  ['#a970ff', 'Purple'], ['#2f8fff', 'Blue'], ['#4fd1ff', 'Light blue'], ['#34c759', 'Green'], ['#ffffff', 'White'], ['#000000', 'Black'],
 ];
 const MIN_PTS = { Distance: 2, Area: 3, Volume: 3 };
 
@@ -112,11 +113,11 @@ export function setupMeasure3d({ instance, site, siteDef, view, sets, flightFile
       tmp.set(...m.anchor).project(cam);
       const off = tmp.z > 1 || tmp.z < -1;
       m.labelEl.hidden = off;
-      if (!off) m.labelEl.style.transform = `translate(${((tmp.x + 1) / 2) * w}px, ${((1 - tmp.y) / 2) * h}px) translate(-50%, -50%)`;
+      if (!off) m.labelEl.style.transform = `translate(${((tmp.x + 1) / 2) * w}px, ${((1 - tmp.y) / 2) * h}px) translate(-50%, ${m.kind === 'Marker' ? '-150%' : '-50%'})`;
     }
   });
 
-  const colorOf = (m) => m.color || (m.saved || mode !== 'view' ? SAVED : SCRATCH);
+  const colorOf = (m) => m.color || kindColor(m.kind, m.saved || mode !== 'view' ? SAVED : SCRATCH);
   const opacityOf = (m) => Math.min(100, Math.max(10, Number(m.opacity) || 100)) / 100;
   const inkOn = (hex) => {
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -130,10 +131,10 @@ export function setupMeasure3d({ instance, site, siteDef, view, sets, flightFile
     if (!m.pts.every((p) => Number.isFinite(p[2]))) return; // heights still loading
     const key = ptsKey(m.pts);
     if (m.pathKey !== key) { m.path = null; if (drag) m.pathKey = null; else drapeLine(m, key); } // re-drape once the drag ends, even if it is undone
-    m.obj = makeShape(m.pts, m.kind !== 'Distance', colorOf(m), opacityOf(m), editing(m), m.path);
+    m.obj = makeShape(m.pts, !isLineKind(m.kind), colorOf(m), opacityOf(m), editing(m), m.path);
     instance.add(m.obj);
     // Label at the middle of a line's middle segment, or at the centroid of an area's vertices.
-    if (m.kind === 'Distance') {
+    if (isLineKind(m.kind)) {
       const i = Math.max(0, Math.floor((m.pts.length - 2) / 2));
       const a = m.pts[i], b = m.pts[Math.min(i + 1, m.pts.length - 1)];
       m.anchor = [0, 1, 2].map((k) => (a[k] + b[k]) / 2);
@@ -144,7 +145,8 @@ export function setupMeasure3d({ instance, site, siteDef, view, sets, flightFile
       m.labelEl.onclick = () => openDetails(m);
       labelLayer.append(m.labelEl);
     }
-    m.labelEl.textContent = `${m.n}  ${m.name ? `${m.name} · ` : ''}${m.label}`;
+    m.labelEl.textContent = mapLabel(m);
+    if (m.kind === 'Line' && !m.name) m.anchor = null; // a line without a name has no label
     m.labelEl.style.background = colorOf(m);
     m.labelEl.style.color = inkOn(colorOf(m));
     m.labelEl.classList.toggle('selected', m === selected);
@@ -156,7 +158,7 @@ export function setupMeasure3d({ instance, site, siteDef, view, sets, flightFile
   async function drapeLine(m, key) {
     m.pathKey = key;
     const pts = m.pts.map((p) => [...p]);
-    const segs = m.kind === 'Distance' ? pts.length - 1 : pts.length;
+    const segs = isLineKind(m.kind) ? pts.length - 1 : pts.length;
     let dsm;
     try { dsm = await getDsm(); } catch { return; }
     const path = [];
@@ -186,7 +188,7 @@ export function setupMeasure3d({ instance, site, siteDef, view, sets, flightFile
     if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`);
     return res.json();
   }
-  const coordsOf = (g) => (g.type === 'LineString' ? g.coordinates : g.type === 'Polygon' ? g.coordinates[0] : []);
+  const coordsOf = (g) => (g.type === 'LineString' ? g.coordinates : g.type === 'Polygon' ? g.coordinates[0] : g.type === 'Point' ? [g.coordinates] : []);
   function fromSaved(s) {
     let c = coordsOf(s.geometry);
     if (s.geometry.type === 'Polygon' && c.length > 1 && c[0][0] === c.at(-1)[0] && c[0][1] === c.at(-1)[1]) c = c.slice(0, -1);
@@ -331,7 +333,7 @@ export function setupMeasure3d({ instance, site, siteDef, view, sets, flightFile
 
   // ---------- adjusting a finished measurement: with Pan, drag a corner of the selected one to move it
   // (it snaps to the point cloud), drag a segment's middle dot to add a corner, Alt+click a corner to remove it.
-  const editing = (m) => m === selected && tool === 'none' && canEdit(m);
+  const editing = (m) => !isMark(m.kind) && m === selected && tool === 'none' && canEdit(m);
   const projTmp = new Vector3();
   function handleAt(m, e) {
     const rect = instance.domElement.getBoundingClientRect();
@@ -495,7 +497,7 @@ export function setupMeasure3d({ instance, site, siteDef, view, sets, flightFile
 
   // ---------- list and details (as in 2D)
   const canEdit = (m) => (m.saved ? mode === 'edit' && m.mine !== false : true); // `mine`: see main.js
-  const rowText = (m) => `${m.n}  ${m.name || m.kind}: ${String(m.label).replace('Volume · ', '')}`;
+  const rowText = listLabel;
   const byNumber = (a, b) => (Number(a.n) || 1e9) - (Number(b.n) || 1e9);
   function row(m, canRemove) {
     const li = document.createElement('li');
@@ -586,7 +588,7 @@ export function setupMeasure3d({ instance, site, siteDef, view, sets, flightFile
     $('d-meta').textContent = (m.saved
       ? `Saved by ${m.by ?? 'unknown'}${when}. ${mode === 'edit' ? 'Everyone with access sees it.' : 'Read-only on this link.'}`
       : 'Only on this page.') + (m.picked ? ' Points picked in 3D.' : ' Drawn in 2D; shown on the surface here.') +
-      (editable ? ' To adjust it, use Pan: drag a corner, drag a middle dot to add a corner, Alt+click a corner to remove it.' : '');
+      (isMark(m.kind) && editable ? ' Move it on the 2D map.' : editable ? ' To adjust it, use Pan: drag a corner, drag a middle dot to add a corner, Alt+click a corner to remove it.' : '');
     $('d-delete').hidden = !editable;
     $('d-style').hidden = !editable;
     $('d-profile').hidden = m.kind !== 'Distance';
@@ -681,7 +683,7 @@ export function setupMeasure3d({ instance, site, siteDef, view, sets, flightFile
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'd-swatch'; b.dataset.color = hex; b.style.background = hex;
     b.title = name; b.setAttribute('aria-label', name); b.setAttribute('role', 'radio');
-    b.onclick = () => setStyle({ color: selected && hex === (selected.saved || mode !== 'view' ? SAVED : SCRATCH) ? '' : hex });
+    b.onclick = () => setStyle({ color: selected && hex === kindColor(selected.kind, selected.saved || mode !== 'view' ? SAVED : SCRATCH) ? '' : hex });
     $('d-colors').append(b);
   }
   $('d-opacity').addEventListener('input', (e) => setStyle({ opacity: Number(e.target.value) }));

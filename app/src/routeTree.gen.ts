@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountsRouteImport } from './routes/accounts'
+import { Route as CompaniesRouteImport } from './routes/companies'
 import { Route as GuideRouteImport } from './routes/guide'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as ManageCodeRouteImport } from './routes/manage.$code'
@@ -24,6 +25,11 @@ const IndexRoute = IndexRouteImport.update({
 const AccountsRoute = AccountsRouteImport.update({
   id: '/accounts',
   path: '/accounts',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CompaniesRoute = CompaniesRouteImport.update({
+  id: '/companies',
+  path: '/companies',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GuideRoute = GuideRouteImport.update({
@@ -50,6 +56,7 @@ const ManageCodeDirRoute = ManageCodeDirRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/accounts': typeof AccountsRoute
+  '/companies': typeof CompaniesRoute
   '/guide': typeof GuideRoute
   '/sign-in': typeof SignInRoute
   '/manage/$code': typeof ManageCodeRoute
@@ -58,6 +65,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/accounts': typeof AccountsRoute
+  '/companies': typeof CompaniesRoute
   '/guide': typeof GuideRoute
   '/sign-in': typeof SignInRoute
   '/manage/$code': typeof ManageCodeRoute
@@ -67,6 +75,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/accounts': typeof AccountsRoute
+  '/companies': typeof CompaniesRoute
   '/guide': typeof GuideRoute
   '/sign-in': typeof SignInRoute
   '/manage/$code': typeof ManageCodeRoute
@@ -77,6 +86,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/accounts'
+    | '/companies'
     | '/guide'
     | '/sign-in'
     | '/manage/$code'
@@ -85,6 +95,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/accounts'
+    | '/companies'
     | '/guide'
     | '/sign-in'
     | '/manage/$code'
@@ -93,6 +104,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/accounts'
+    | '/companies'
     | '/guide'
     | '/sign-in'
     | '/manage/$code'
@@ -102,6 +114,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AccountsRoute: typeof AccountsRoute
+  CompaniesRoute: typeof CompaniesRoute
   GuideRoute: typeof GuideRoute
   SignInRoute: typeof SignInRoute
   ManageCodeRoute: typeof ManageCodeRoute
@@ -122,6 +135,13 @@ declare module '@tanstack/react-router' {
       path: '/accounts'
       fullPath: '/accounts'
       preLoaderRoute: typeof AccountsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/companies': {
+      id: '/companies'
+      path: '/companies'
+      fullPath: '/companies'
+      preLoaderRoute: typeof CompaniesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/guide': {
@@ -158,6 +178,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountsRoute: AccountsRoute,
+  CompaniesRoute: CompaniesRoute,
   GuideRoute: GuideRoute,
   SignInRoute: SignInRoute,
   ManageCodeRoute: ManageCodeRoute,

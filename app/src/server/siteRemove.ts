@@ -32,15 +32,17 @@ export async function removeBlockers(env: Pick<Env, "DB" | "files">, site: strin
     `SELECT
        (SELECT count(*) FROM panoramas WHERE site_code = ?1 AND deleted_at IS NULL AND ready = 1) AS media,
        (SELECT count(*) FROM overlays WHERE site_code = ?1 AND deleted_at IS NULL AND ready = 1) AS plans,
+       (SELECT count(*) FROM site_reports WHERE site_code = ?1 AND deleted_at IS NULL) AS reports,
        (SELECT count(*) FROM flight_jobs WHERE site_code = ?1 AND state IN ('uploading', 'converting')) AS busy`,
   )
     .bind(code)
-    .first<{ media: number; plans: number; busy: number }>();
+    .first<{ media: number; plans: number; reports: number; busy: number }>();
   const out: string[] = [];
   if (await hasLiveFlight(env.files, code)) out.push("flights");
   if (n?.busy) out.push("a flight uploading or converting");
   if (n?.media) out.push(n.media === 1 ? "1 photo, panorama or video" : `${n.media} photos, panoramas or videos`);
   if (n?.plans) out.push(n.plans === 1 ? "1 plan" : `${n.plans} plans`);
+  if (n?.reports) out.push(n.reports === 1 ? "1 report" : `${n.reports} reports`);
   return out;
 }
 
@@ -84,7 +86,8 @@ export async function removeSite(env: Env, site: string, by: string, now = new D
   const empty = `code = ?1 AND closed_at IS NULL
     AND NOT EXISTS (SELECT 1 FROM flight_jobs WHERE site_code = ?1 AND state IN ('uploading', 'converting'))
     AND NOT EXISTS (SELECT 1 FROM panoramas WHERE site_code = ?1 AND deleted_at IS NULL AND ready = 1)
-    AND NOT EXISTS (SELECT 1 FROM overlays WHERE site_code = ?1 AND deleted_at IS NULL AND ready = 1)`;
+    AND NOT EXISTS (SELECT 1 FROM overlays WHERE site_code = ?1 AND deleted_at IS NULL AND ready = 1)
+    AND NOT EXISTS (SELECT 1 FROM site_reports WHERE site_code = ?1 AND deleted_at IS NULL)`;
   // The rest go only if the site itself just did.
   const gone = `NOT EXISTS (SELECT 1 FROM sites WHERE code = ?1)`;
   const [, removed] = await env.DB.batch<{ code: string }>([
@@ -95,7 +98,7 @@ export async function removeSite(env: Env, site: string, by: string, now = new D
     env.DB.prepare(
       `DELETE FROM flight_job_parts WHERE job_id IN (SELECT id FROM flight_jobs WHERE site_code = ?1) AND ${gone}`,
     ).bind(code),
-    ...["flight_jobs", "deleted_flights", "panoramas", "overlays", "project_coords", "markups", "photo_issues", "share_links", "site_members", "usage_cache"].map(
+    ...["flight_jobs", "deleted_flights", "panoramas", "overlays", "project_coords", "markups", "photo_issues", "site_reports", "share_links", "site_members", "usage_cache"].map(
       (table) => env.DB.prepare(`DELETE FROM ${table} WHERE site_code = ?1 AND ${gone}`).bind(code),
     ),
   ]);

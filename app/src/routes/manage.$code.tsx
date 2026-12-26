@@ -28,6 +28,8 @@ import { AppShell } from "@/client/components/AppShell";
 import { useConfirm } from "@/client/components/useConfirm";
 import { ClientLogoSection } from "@/client/components/ClientLogoSection";
 import { CopyButton } from "@/client/components/CopyButton";
+import { ReportsSection } from "@/client/components/ReportsSection";
+import { SiteDetailsSection } from "@/client/components/SiteDetailsSection";
 import { DatesSection } from "@/client/components/DatesSection";
 import { OverlaysSection } from "@/client/components/OverlaysSection";
 import { ProjectCoordsSection } from "@/client/components/ProjectCoordsSection";
@@ -204,11 +206,15 @@ function ManagePanel({ code, data }: { code: string; data: Loaded }) {
 
       <DatesSection code={code} flights={data.flights} closed={!!data.site.closedAt} />
 
+      <ReportsSection code={code} closed={!!data.site.closedAt} />
+
+      <SiteDetailsSection key={code} site={data.site} companies={data.companies} />
+
       {data.trash.length + data.deletedItems.length > 0 && (
         <Block
           title="Recently deleted"
           description={
-            "A deleted flight, photo, panorama, video, plan or markup can be restored for 30 days; after that it is removed for good. Until a deleted flight is restored or removed, no new flight can be uploaded for its date." +
+            "A deleted flight, photo, panorama, video, plan, markup or report can be restored for 30 days; after that it is removed for good. Until a deleted flight is restored or removed, no new flight can be uploaded for its date." +
             (data.owner ? "" : " An owner can restore these.") +
             (data.site.closedAt ? " While the site is closed, only markups can be restored." : "")
           }
@@ -323,7 +329,7 @@ function ManagePanel({ code, data }: { code: string; data: Loaded }) {
 
       <Block
         title="Share links"
-        description="No sign-in needed. “Can mark up” links (for example the superintendent’s team) save measurements everyone sees; “View only” links (for example subcontractors) see them and measure in their own browser; “Public” links show only the maps, photos and videos. A new link lasts one year unless you choose otherwise. Turn a link off and it stops working at once."
+        description="No sign-in needed. To share all of a company’s sites with one link, use the Companies page. “Can mark up” links (for example the superintendent’s team) save measurements everyone sees; “View only” links (for example subcontractors) see them and measure in their own browser; “Public” links show only the maps, photos and videos. A new link lasts one year unless you choose otherwise. Turn a link off and it stops working at once."
       >
         {newLink && (
           <Banner

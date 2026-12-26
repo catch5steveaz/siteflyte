@@ -47,13 +47,15 @@
       </div>
     </div>
     <section id="compare"></section>
-    <h2 id="measure-title">Measure</h2>
+    <h2 id="measure-title">Measure and mark</h2>
     <div class="tools">
       <button data-tool="none" class="on">Pan</button>
       <button data-tool="Point">Point</button>
       <button data-tool="LineString">Distance</button>
       <button data-tool="Polygon">Area</button>
       <button data-tool="Volume">Volume</button>
+      <button data-tool="Marker" title="Drop a labeled pin, such as a corner">Marker</button>
+      <button data-tool="Line" title="Draw a labeled line, such as a boundary">Line</button>
       <button id="clear">Clear</button>
     </div>
     <div id="vol-opts" class="volopts" hidden>
@@ -102,7 +104,7 @@
       <input id="d-opacity" class="d-opacity" type="range" min="10" max="100" step="5" />
     </div>
     <div id="d-status" class="d-status" aria-live="polite"></div>
-    <h3>Measurement</h3>
+    <h3>Details</h3>
     <div id="d-detail" class="result"></div>
     <button id="d-profile" class="d-profile" hidden>Elevation profile</button>
     <p id="d-meta" class="d-meta"></p>

@@ -45,7 +45,7 @@ export function publicBy(by: string): string {
 
 const NOT_YOURS = "Only the person who made this markup, or the site's staff can change it.";
 
-const KINDS = ["Distance", "Area", "Volume"] as const;
+const KINDS = ["Distance", "Area", "Volume", "Marker", "Line"] as const;
 const MAX_PER_SITE = 500;
 // A markup body: up to 2000 points plus text.
 const MAX_JSON_BYTES = 256 * 1024;
@@ -221,6 +221,7 @@ function parseText(body: unknown): Editable | null {
 // [lon, lat] from the 2D map, or [lon, lat, z] picked in 3D (z: height in the site's vertical units).
 type Coord = [number, number] | [number, number, number];
 type Geometry =
+  | { type: "Point"; coordinates: Coord }
   | { type: "LineString"; coordinates: Coord[] }
   | { type: "Polygon"; coordinates: Coord[][] };
 
@@ -251,10 +252,13 @@ export function parseMarkup(body: unknown) {
     return pts.map((p) => (withZ ? [p[0], p[1], p[2]] : [p[0], p[1]]) as Coord);
   };
   let geometry: Geometry | null = null;
-  if (g.type === "LineString" && kind === "Distance") {
+  if (g.type === "Point" && kind === "Marker") {
+    const c = line([g.coordinates], 1);
+    if (c) geometry = { type: "Point", coordinates: c[0] };
+  } else if (g.type === "LineString" && (kind === "Distance" || kind === "Line")) {
     const c = line(g.coordinates, 2);
     if (c) geometry = { type: "LineString", coordinates: c };
-  } else if (g.type === "Polygon" && kind !== "Distance") {
+  } else if (g.type === "Polygon" && (kind === "Area" || kind === "Volume")) {
     const rings = g.coordinates;
     const outer = Array.isArray(rings) && rings.length === 1 ? line(rings[0], 4) : null;
     if (outer) geometry = { type: "Polygon", coordinates: [outer] };

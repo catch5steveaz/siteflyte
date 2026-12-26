@@ -20,19 +20,21 @@ import { daysLeft, fromDbTime, KEEP_DAYS, Refused } from "./trash";
 type Env = { DB: D1Database; files: R2Bucket };
 
 /** Which table an item is in: "media" = panoramas (photos, panoramas, videos), "plan" = overlays. */
-export type ItemSource = "media" | "plan" | "markup" | "issue";
-const TABLE: Record<ItemSource, "panoramas" | "overlays" | "markups" | "photo_issues"> = {
+export type ItemSource = "media" | "plan" | "markup" | "issue" | "report";
+const TABLE: Record<ItemSource, "panoramas" | "overlays" | "markups" | "photo_issues" | "site_reports"> = {
+  report: "site_reports",
   issue: "photo_issues",
   media: "panoramas",
   plan: "overlays",
   markup: "markups",
 };
 // The most live items of each kind a site holds (the same numbers the upload routes check).
-const LIMIT: Record<ItemSource, number> = { media: 1000, plan: 100, markup: 500, issue: 2000 };
+const LIMIT: Record<ItemSource, number> = { media: 1000, plan: 100, markup: 500, issue: 2000, report: 500 };
 const FULL: Record<ItemSource, string> = {
   media: "This site already holds 1000 photos, panoramas and videos. Delete one, then restore this.",
   plan: "This site already holds 100 plans. Delete one, then restore this.",
   markup: "This site already holds 500 markups. Delete one, then restore this.",
+  report: "This site already holds 500 reports. Delete one, then restore this.",
   issue: "This site already holds 2000 issues. Delete one, then restore this.",
 };
 
@@ -63,6 +65,8 @@ export async function listDeletedItems(db: D1Database, site: string, now = Date.
        SELECT 'markup', id, kind, n, CASE WHEN name <> '' THEN name ELSE label END, deleted_at, deleted_by FROM markups WHERE site_code = ?1 AND deleted_at IS NOT NULL
        UNION ALL
        SELECT 'issue', id, severity, n, substr(description, 1, 80), deleted_at, deleted_by FROM photo_issues WHERE site_code = ?1 AND deleted_at IS NOT NULL
+       UNION ALL
+       SELECT 'report', id, 'report', 0, title, deleted_at, deleted_by FROM site_reports WHERE site_code = ?1 AND deleted_at IS NOT NULL
        ORDER BY deleted_at DESC, id`,
     )
     .bind(code)
@@ -71,7 +75,7 @@ export async function listDeletedItems(db: D1Database, site: string, now = Date.
     source: r.source,
     id: r.id,
     what:
-      r.source === "issue" ? `Issue ${r.n} (severity ${r.kind})` : r.source === "plan" ? "Plan" : r.source === "markup" ? `Markup ${r.n} (${r.kind})` : (MEDIA_WORD[r.kind] ?? "Photo"),
+      r.source === "report" ? "Report" : r.source === "issue" ? `Issue ${r.n} (severity ${r.kind})` : r.source === "plan" ? "Plan" : r.source === "markup" ? `Markup ${r.n} (${r.kind})` : (MEDIA_WORD[r.kind] ?? "Photo"),
     name: r.name,
     deletedAt: r.deleted_at,
     deletedBy: r.deleted_by ?? "",
@@ -165,6 +169,16 @@ export async function purgeDeletedItems(env: Env, now: Date, cap: number): Promi
       n++;
     }
     counts[table] = n;
+  }
+  const reports = await env.DB.prepare(
+    `SELECT id, site_code FROM site_reports WHERE deleted_at IS NOT NULL AND deleted_at < ? ORDER BY deleted_at LIMIT ?`,
+  )
+    .bind(before, cap)
+    .all<{ id: string; site_code: string }>();
+  for (const r of reports.results) {
+    const item = { site: r.site_code, id: r.id };
+    if (!(await deleteRow(env, "site_reports", item, "deleted_at IS NOT NULL AND deleted_at < ?", [before], now))) continue;
+    objects += (await removeFiles(env, itemFolder("site_reports", r.site_code, r.id))) ?? 0;
   }
   const markups = await env.DB.prepare(
     `DELETE FROM markups WHERE id IN

@@ -17,7 +17,7 @@ import Point from 'ol/geom/Point.js';
 import { renderProfile } from './profile.js';
 import ScaleLine from 'ol/control/ScaleLine.js';
 import Attribution from 'ol/control/Attribution.js';
-import { Style, Stroke, Fill, Text, Circle as CircleStyle } from 'ol/style.js';
+import { Icon, Style, Stroke, Fill, Text, Circle as CircleStyle } from 'ol/style.js';
 import proj4 from 'proj4';
 import { register } from 'ol/proj/proj4.js';
 import { transform } from 'ol/proj.js';
@@ -34,6 +34,7 @@ import { setupOverlays } from './overlays.js';
 import { showProjectPoints } from './drawinglayer.js';
 import { NO_FLIGHTS, flightWasUpdated, FLIGHT_UPDATED } from './flightfiles.js';
 import { threeDLink } from './threed.js';
+import { isLineKind, isMark, kindColor, listLabel, mapLabel, markerText, pinSvg } from './marks.js';
 import { setupNav2d, setupNavHelp } from './nav.js';
 import { setupMarkupLayer, HIDDEN_NOTE } from './markuplayer.js';
 
@@ -211,7 +212,7 @@ const lineStyle = (c, opacity = 1) => {
 const measureStyle = lineStyle(SAVED);
 const scratchStyle = lineStyle(SCRATCH);
 let markupMode = 'local'; // 'edit' | 'view' from the portal; 'local' when there is no markup service (dev)
-const defaultColorOf = (f) => (f.get('saved') || markupMode !== 'view' ? SAVED : SCRATCH);
+const defaultColorOf = (f) => kindColor(f.get('kind'), f.get('saved') || markupMode !== 'view' ? SAVED : SCRATCH);
 const colorOf = (f) => f.get('color') || defaultColorOf(f);
 const opacityOf = (f) => Math.min(100, Math.max(10, Number(f.get('opacity')) || 100)) / 100;
 // Dark label text on light colors, white on dark ones.
@@ -223,7 +224,21 @@ const inkOn = (hex) => {
 // The label stays solid at any opacity so it can always be read.
 let selected = null; // the measurement open in the details panel
 const halo = new Style({ stroke: new Stroke({ color: '#ffffff', width: 7 }) });
-const finishedStyle = (f) => [...(f === selected ? [halo] : []), lineStyle(colorOf(f), opacityOf(f)), new Style({
+const markOf = (f) => ({ n: f.get('n'), kind: f.get('kind'), name: f.get('name'), label: f.get('label') });
+// A marker is a pin with its name in a dark tag under the tip.
+const pinStyles = {};
+const tag = (text, offsetY) => new Style({
+  zIndex: 5,
+  text: new Text({ text, font: 'bold 13px system-ui, sans-serif', overflow: true, fill: new Fill({ color: '#ffffff' }), backgroundFill: new Fill({ color: 'rgba(20,23,28,.88)' }), padding: [4, 7, 3, 7], offsetY }),
+});
+function markStyle(f) {
+  const on = f === selected, text = mapLabel(markOf(f));
+  if (f.get('kind') === 'Line') return [...(on ? [halo] : []), lineStyle(colorOf(f), opacityOf(f)), ...(text ? [tag(text, 0)] : [])];
+  const key = `${colorOf(f)}|${on}`;
+  pinStyles[key] ??= pinSvg(colorOf(f), on);
+  return [new Style({ zIndex: on ? 7 : 6, image: new Icon({ src: pinStyles[key], anchor: [0.5, 39 / 40], opacity: opacityOf(f) }) }), tag(text, 16)];
+}
+const finishedStyle = (f) => isMark(f.get('kind')) ? markStyle(f) : [...(f === selected ? [halo] : []), lineStyle(colorOf(f), opacityOf(f)), new Style({
   text: new Text({
     text: `${f.get('n')}  ${f.get('name') ? `${f.get('name')} · ` : ''}${f.get('label')}`, font: 'bold 13px system-ui, sans-serif', overflow: true,
     fill: new Fill({ color: inkOn(colorOf(f)) }), backgroundFill: new Fill({ color: colorOf(f) }), padding: [2, 5, 1, 5],
@@ -369,11 +384,13 @@ const toSite = (coords) => coords.map((c) => transform(c.slice(0, 2), 'EPSG:3857
 
 // Short map label for a finished Distance or Area (a Volume's comes from measurerun.js).
 function shortLabel(geom) {
+  if (geom.getType() === 'Point') return 'Marker';
   if (geom.getType() === 'LineString') return `${fmt(planarLength(toSite(geom.getCoordinates()), crs.hToFt))} ft`;
   return `${fmt(planarArea(toSite(geom.getCoordinates()[0]), crs.hToFt), 0)} ft²`;
 }
 
 function describe(geom) {
+  if (geom.getType() === 'Point') return markerText(toSite([geom.getCoordinates()])[0], transform(geom.getCoordinates().slice(0, 2), 'EPSG:3857', 'EPSG:4326'), crs.label);
   if (geom.getType() === 'LineString') return distanceText(toSite(geom.getCoordinates()), crs);
   return areaText(toSite(geom.getCoordinates()[0]), crs);
 }
@@ -433,24 +450,31 @@ function setTool(type) {
     return;
   }
   const isVol = type === 'Volume';
-  draw = new Draw({ source: drawn, type: isVol ? 'Polygon' : type, style: markupMode === 'view' ? scratchStyle : measureStyle });
+  draw = new Draw({ source: drawn, type: { Volume: 'Polygon', Marker: 'Point', Line: 'LineString' }[type] ?? type, style: markupMode === 'view' ? scratchStyle : measureStyle });
   draw.on('drawstart', (e) => {
     e.feature.getGeometry().on('change', (ev) => { $('result').textContent = describe(ev.target); });
   });
   draw.on('drawend', (e) => {
     const geom = e.feature.getGeometry();
     if (isVol) { finishVolume(e.feature); return; }
-    finishMeasure(e.feature, { label: shortLabel(geom), detail: describe(geom), kind: type === 'LineString' ? 'Distance' : 'Area' });
+    finishMeasure(e.feature, { label: shortLabel(geom), detail: describe(geom), kind: { LineString: 'Distance', Polygon: 'Area' }[type] ?? type });
     $('result').textContent = describe(geom);
   });
+  if (type === 'Marker') $('result').textContent = 'Click the map to drop a marker, then type its name.';
+  if (type === 'Line') $('result').textContent = 'Click each corner; double-click to finish. Then type a name if you want one.';
   map.addInteraction(draw);
   syncModify();
 }
 document.querySelectorAll('.tools button[data-tool]').forEach((b) => { b.onclick = () => setTool(b.dataset.tool); });
 // Number (and save) a finished measurement, then open its details so it can be named right away.
 function finishMeasure(f, props) {
-  if (markupMode === 'edit') { f.setProperties({ ...props, n: '…' }); saveMarkup(f).then((ok) => ok && openDetails(f)); }
-  else { f.setProperties({ ...props, n: ++measureCount }); setTimeout(() => openDetails(f)); }
+  if (markupMode === 'edit') { f.setProperties({ ...props, n: '…' }); saveMarkup(f).then((ok) => ok && openNew(f)); }
+  else { f.setProperties({ ...props, n: ++measureCount }); setTimeout(() => openNew(f)); }
+}
+// A marker or line is mostly its name, so the cursor goes straight there.
+function openNew(f) {
+  openDetails(f);
+  if (isMark(f.get('kind'))) $('d-name').focus();
 }
 // A new Volume is labeled with its cut volume (as in 3D), so it is computed before it is kept.
 async function finishVolume(f) {
@@ -492,6 +516,7 @@ async function commitModify(e) {
   const before = modifyBefore;
   modifyBefore = null;
   const geom = f.getGeometry();
+  if (geom.getType() === 'Point') return commitMarker(f, geom, before);
   const isLine = geom.getType() === 'LineString';
   const ringOf = (g) => (isLine ? g.getCoordinates() : g.getCoordinates()[0]);
   const old = before ? ringOf(before) : [];
@@ -525,7 +550,7 @@ async function commitModify(e) {
   const kind = f.get('kind');
   let label, detail;
   try {
-    if (kind === 'Distance') { label = `${fmt(planarLength(open, crs.hToFt))} ft`; detail = distanceText(open, crs); }
+    if (isLineKind(kind)) { label = `${fmt(planarLength(open, crs.hToFt))} ft`; detail = distanceText(open, crs); }
     else if (kind === 'Volume') ({ label, detail } = await runner.volumeMarkup(flight, open, z ? vertexZFt(open, crs) : null));
     else { label = shortLabel(geom); detail = areaText(open, crs); }
   } catch (err) { if (before) f.setGeometry(before); $('result').textContent = `Not changed: ${err.message}`; return; }
@@ -553,6 +578,27 @@ async function commitModify(e) {
       runVolume();
     } else $('result').textContent = f.get('detail');
   }
+}
+
+/** A marker dragged to a new spot. */
+async function commitMarker(f, geom, before) {
+  const [a, b] = [geom.getCoordinates(), before?.getCoordinates()];
+  if (b && a[0] === b[0] && a[1] === b[1]) return;
+  geom.setCoordinates(a.slice(0, 2), 'XY');
+  const detail = describe(geom);
+  if (isSaved(f)) {
+    try {
+      const geometry = JSON.parse(geojson.writeGeometry(geom, { decimals: 9 }));
+      await api(`${MARKUPS_URL}/${f.get('id')}`, { method: 'PATCH', body: JSON.stringify({ geometry, label: 'Marker', detail }) });
+    } catch (err) {
+      if (before) f.setGeometry(before);
+      $('result').textContent = `Not saved: ${err.message}`;
+      return;
+    }
+  }
+  f.setProperties({ detail });
+  saveScratch();
+  if (f === selected) $('d-detail').textContent = detail;
 }
 
 // --- Elevation profile of the selected Distance line: this date's DSM, or both dates in compare.
@@ -593,7 +639,7 @@ const byNumber = (a, b) => (Number(a.get('n')) || 1e9) - (Number(b.get('n')) || 
 // A saved markup changes only for its maker and signed-in staff (the app's `mine`;
 // a reply without it, as in dev, leaves every saved markup editable).
 const canEdit = (f) => (isSaved(f) ? markupMode === 'edit' && f.get('mine') !== false : true);
-const rowText = (f) => `${f.get('n')}  ${f.get('name') || f.get('kind')}: ${String(f.get('label')).replace('Volume · ', '')}`;
+const rowText = (f) => listLabel(markOf(f));
 
 function savedFeature(m) {
   const f = geojson.readFeature({ type: 'Feature', geometry: m.geometry, properties: {} });
@@ -707,7 +753,7 @@ function openDetails(f) {
   $('d-meta').textContent = isSaved(f)
     ? `Saved by ${f.get('by') ?? 'unknown'}${when}. ${markupMode === 'edit' ? 'Everyone with access sees it.' : 'Read-only on this link.'}`
     : 'Only in this browser.';
-  if (editable) $('d-meta').textContent += ' To adjust it, use Pan: drag a corner, drag a line to add a corner, Alt+click a corner to remove it.';
+  if (editable) $('d-meta').textContent += f.get('kind') === 'Marker' ? ' To move it, use Pan and drag it.' : ' To adjust it, use Pan: drag a corner, drag a line to add a corner, Alt+click a corner to remove it.';
   $('d-delete').hidden = !editable;
   $('d-style').hidden = !editable;
   $('d-profile').hidden = f.get('kind') !== 'Distance';
@@ -739,7 +785,7 @@ function openEmptyDetails() {
   $('d-title').textContent = 'Details';
   $('d-empty').textContent = finished().length
     ? 'Click a measurement on the map (with Pan) or in the list on the left to name it and add a description.'
-    : 'No measurements yet. Draw one with Distance, Area or Volume, then name it and add a description here.';
+    : 'Nothing here yet. Draw something with Distance, Area, Volume, Marker or Line, then name it and add a description here.';
   $('d-empty').hidden = false;
   $('d-body').hidden = true;
   showPanel(true);
@@ -819,7 +865,7 @@ async function flushDetails() {
 // Color and opacity: shown on the map at once, saved after a short pause (the slider sends many changes).
 const PALETTE = [
   ['#ffcc00', 'Yellow'], ['#ff8c1a', 'Orange'], ['#ff3b30', 'Red'], ['#ff4fd8', 'Pink'],
-  ['#a970ff', 'Purple'], ['#4fd1ff', 'Blue'], ['#34c759', 'Green'], ['#ffffff', 'White'], ['#000000', 'Black'],
+  ['#a970ff', 'Purple'], ['#2f8fff', 'Blue'], ['#4fd1ff', 'Light blue'], ['#34c759', 'Green'], ['#ffffff', 'White'], ['#000000', 'Black'],
 ];
 let pendingStyle = null;
 for (const [hex, name] of PALETTE) {
@@ -985,7 +1031,7 @@ $('clear').onclick = async () => {
     } catch (e) { markupMode = 'local'; console.warn('Saved markups unavailable', e); }
   }
   $('measure-hint').textContent = markupMode === 'edit'
-    ? 'Measurements you finish are saved for everyone with access to this site. Click one to name it.'
+    ? 'What you draw is saved for everyone with access to this site. Click one to name it.'
     : markupMode === 'view' ? 'Your measurements (blue) stay in this browser. Click one to see details.' : 'Click a measurement to name it.';
   if (markupMode !== 'edit') {
     try {

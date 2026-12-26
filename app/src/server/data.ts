@@ -3,6 +3,7 @@ import type { AppUser } from "./session";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import * as schema from "@/db/schema";
+import { companyPage, findCompanyLink, inCompany } from "./companies";
 import { handleFlights } from "./flights";
 import { handleLogo, logoVersion } from "./logo";
 import { handleIssues } from "./issues";
@@ -10,6 +11,7 @@ import { handleMarkups } from "./markups";
 import { handleOverlays } from "./overlays";
 import { handlePanoramas } from "./panoramas";
 import { handleProjectCoords } from "./projectCoords";
+import { handleReports, hasReports } from "./reports";
 import { viewerSettings } from "./settings";
 import { CLOSED_MESSAGE, changesSiteData, closedAtOf } from "./siteClosed";
 import { siteCrsJson } from "./siteCrs";
@@ -33,6 +35,10 @@ import { siteCrsJson } from "./siteCrs";
  *   /data/<code>/<yyyymmdd>/<path>         signed-in staff
  *   /s/<token>                             share link → the viewer
  *   /s/<token>/data/site.json, /<yyyymmdd>/<path>
+ *   /c/<token>                             company link → the list of the company's sites
+ *   /c/<token>/company.json                those sites (src/server/companies.ts)
+ *   /c/<token>/<code>/data/…               one of them, as /s/<token>/data/…
+ *   <any data base>/reports                 report files (src/server/reports.ts)
  *   <either data base>/markups              saved markups (src/server/markups.ts)
  *   <either data base>/logo                 the site's client logo (src/server/logo.ts)
  *   /data/<code>/flights/…                 signed-in staff: flight uploads and conversion (src/server/flights.ts)
@@ -106,6 +112,9 @@ export async function handleData(
         { code, canEdit: true, by: markupBy(env.ORG_NAME), owner: `u:${user.id}`, manage },
         parts.slice(3),
       );
+    // Staff file reports under a site; share links that see markups can open them.
+    if (parts[2] === "reports")
+      return handleReports(request, env, { code, admin: manage, by }, parts.slice(3));
     // Staff upload and manage panoramas; share links see them.
     if (parts[2] === "panoramas")
       return handlePanoramas(request, env, { code, admin: manage, by }, parts.slice(3));
@@ -123,6 +132,7 @@ export async function handleData(
     return serve(request, env, code, parts.slice(2), manage, "edit");
   }
 
+  if (parts[0] === "c" && parts[1]) return withShareHeaders(await handleCompanyShare(request, env, url, parts, after));
   if (parts[0] === "s" && parts[1]) return withShareHeaders(await handleShare(request, env, url, parts, after));
   return null;
 }
@@ -160,8 +170,6 @@ async function handleShare(
   {
     const share = await findShare(env, parts[1], after);
     if (!share) return notFound("This link is not active.");
-    const code = share.siteCode.toLowerCase();
-    const rights = shareRights(share.mode);
     if (parts.length === 2) {
       // The share page itself: the viewer, pointed at this link's data.
       const viewer = new URL("/viewer/map", url);
@@ -169,38 +177,93 @@ async function handleShare(
       return Response.redirect(viewer.toString(), 302);
     }
     if (parts[2] !== "data") return notFound();
-    if (parts[3] === "markups") {
+    return sharedSite(request, env, share.siteCode.toLowerCase(), share, parts.slice(3));
+  }
+}
+
+/**
+ * A company's share link: /c/<token> is the list of its sites, and each site opens from there with
+ * the link's own level. Whether a site is in the company is asked on every request, so one moved
+ * out (or a link switched off) stops opening at once.
+ */
+async function handleCompanyShare(
+  request: Request,
+  env: Env,
+  url: URL,
+  parts: string[],
+  after: (work: Promise<unknown>) => void,
+): Promise<Response> {
+  const link = /^[A-Za-z0-9_-]{20,100}$/.test(parts[1])
+    ? await findCompanyLink(env.DB, await hashToken(parts[1]), after)
+    : null;
+  if (!link) return notFound("This link is not active.");
+  const base = `/c/${parts[1]}`;
+  const read = request.method === "GET" || request.method === "HEAD";
+  if (parts.length === 2 || (parts.length === 3 && parts[2] === "company.json")) {
+    if (!read) return new Response("Method not allowed", { status: 405 });
+    if (parts.length === 3)
+      return Response.json(await companyPage(env, link, shareRights(link.mode).markups !== "none"));
+    const page = new URL("/viewer/sites", url);
+    page.searchParams.set("data", base);
+    return Response.redirect(page.toString(), 302);
+  }
+  const code = parts[2].toLowerCase();
+  if (!CODE.test(code) || !(await inCompany(env.DB, link.companyId, code))) return notFound();
+  if (parts.length === 3) {
+    const viewer = new URL("/viewer/map", url);
+    viewer.searchParams.set("data", `${base}/${code}/data`);
+    return Response.redirect(viewer.toString(), 302);
+  }
+  if (parts[3] !== "data") return notFound();
+  return sharedSite(request, env, code, link, parts.slice(4));
+}
+
+/** One site's data, as a share link of this level may use it. `rest` is what follows ".../data/". */
+async function sharedSite(
+  request: Request,
+  env: Env,
+  code: string,
+  share: { id: string; label: string; mode: ShareMode },
+  rest: string[],
+): Promise<Response> {
+  {
+    const rights = shareRights(share.mode);
+    if (rest[0] === "reports") {
+      if (rights.markups === "none") return notFound();
+      return handleReports(request, env, { code, admin: false, by: share.label }, rest.slice(1));
+    }
+    if (rest[0] === "markups") {
       if (rights.markups === "none") return notFound();
       return handleMarkups(
         request,
         env,
         { code, canEdit: rights.markups === "edit", by: share.label, owner: `s:${share.id}`, manage: false },
-        parts.slice(4),
+        rest.slice(1),
       );
     }
-    if (parts[3] === "issues") {
+    if (rest[0] === "issues") {
       if (rights.markups === "none") return notFound();
       return handleIssues(
         request,
         env,
         { code, canEdit: rights.markups === "edit", by: share.label, owner: `s:${share.id}`, manage: false },
-        parts.slice(4),
+        rest.slice(1),
       );
     }
     // Share links only read them: every write below needs `admin` (checked in each handler).
-    if (parts[3] === "panoramas")
+    if (rest[0] === "panoramas")
       return handlePanoramas(
         request,
         env,
         { code, admin: false, by: share.label },
-        parts.slice(4),
+        rest.slice(1),
       );
-    if (parts[3] === "overlays") {
+    if (rest[0] === "overlays") {
       if (!rights.plans) return notFound();
-      return handleOverlays(request, env, { code, admin: false, by: share.label }, parts.slice(4));
+      return handleOverlays(request, env, { code, admin: false, by: share.label }, rest.slice(1));
     }
-    if (parts[3] === "logo") return handleLogo(request, env, { code, admin: false }, parts.slice(4));
-    return serve(request, env, code, parts.slice(3), false, rights.markups);
+    if (rest[0] === "logo") return handleLogo(request, env, { code, admin: false }, rest.slice(1));
+    return serve(request, env, code, rest, false, rights.markups);
   }
 }
 
@@ -214,6 +277,14 @@ export async function hashToken(token: string): Promise<string> {
   return [...new Uint8Array(digest)]
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
+}
+
+/** A new link's secret: 24 random bytes, in characters an address can hold. */
+export function newShareToken(): string {
+  return btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24))))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
 }
 
 /** How long a new share link lasts when whoever makes it does not say. */
@@ -328,7 +399,11 @@ async function siteJson(
     where: eq(schema.sites.code, code.toUpperCase()),
   });
   if (!site) return notFound();
-  const [flights, logo] = await Promise.all([listFlights(env, code), logoVersion(env, code)]);
+  const [flights, logo, reports] = await Promise.all([
+    listFlights(env, code),
+    logoVersion(env, code),
+    markups !== "none" && hasReports(env.DB, code),
+  ]);
   return Response.json(
     {
       site: site.code,
@@ -337,6 +412,8 @@ async function siteJson(
       flights,
       // The client logo's upload time (the viewer's ?v=), or null for none.
       logo,
+      // Whether there are report files this viewer may open (src/server/reports.ts).
+      reports,
       // The copy's own name, contact line and basemap key (src/server/settings.ts).
       ...viewerSettings(env),
       manage,

@@ -1,6 +1,7 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import {
   BookOpen,
+  Building2,
   List as ListIcon,
   Map as MapIcon,
   MapPinned,
@@ -22,6 +23,7 @@ import {
 import { Heading, Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { AppShell } from "@/client/components/AppShell";
+import { CompanyPicker } from "@/client/components/CompanyPicker";
 import { PageHeader } from "@/client/components/PageHeader";
 import { SitesMap } from "@/client/components/SitesMap";
 import { createSite, getSites } from "@/serverFunctions/sites";
@@ -51,7 +53,8 @@ function useHomeView() {
 }
 
 function Sites() {
-  const { sites } = Route.useLoaderData();
+  const { sites, companies } = Route.useLoaderData();
+  const groups = byCompany(sites);
   const [view, setView] = useHomeView();
   return (
     <AppShell wide={view === "map" && sites.length > 0}>
@@ -59,12 +62,20 @@ function Sites() {
         title="Your sites"
         description="Orthomosaics, elevation, 3D and measurements, by flight date."
         actions={
+          <>
+          <Button
+            label="Companies"
+            href="/companies"
+            size="sm"
+            icon={<Icon icon={Building2} />}
+          />
           <Button
             label="Guide"
             href="/guide"
             size="sm"
             icon={<Icon icon={BookOpen} />}
           />
+          </>
         }
       />
       {sites.length === 0 ? (
@@ -98,9 +109,12 @@ function Sites() {
           {view === "map" ? (
             <SitesMap sites={sites} />
           ) : (
+            groups.map(([company, list]) => (
+            <VStack key={company} gap={2}>
+            {(groups.length > 1 || company) && <Heading level={2}>{company || "No company"}</Heading>}
             <Card padding={1}>
               <List hasDividers density="spacious">
-                {sites.map((s) => (
+                {list.map((s) => (
                   <ListItem
                     key={s.code}
                     // Full-page viewer (a Worker redirect, not a router route).
@@ -116,7 +130,7 @@ function Sites() {
                     }
                     description={
                       (s.closedAt ? "Closed · " : "") +
-                      (s.client ? `${s.client} · ` : "") +
+                      (s.place ? `${s.place} · ` : "") +
                       (s.flights === 0
                         ? "No flights published yet"
                         : `${s.flights} flight${s.flights === 1 ? "" : "s"} · latest ${s.latest}`)
@@ -135,19 +149,29 @@ function Sites() {
                 ))}
               </List>
             </Card>
+            </VStack>
+            ))
           )}
         </>
       )}
-      <NewSite />
+      <NewSite companies={companies} />
     </AppShell>
   );
 }
 
-function NewSite() {
+/** Sites under their company's name, in order; the ones with none come last. */
+function byCompany<T extends { client: string | null }>(sites: T[]): [string, T[]][] {
+  const groups = new Map<string, T[]>();
+  for (const s of sites) groups.set(s.client ?? "", [...(groups.get(s.client ?? "") ?? []), s]);
+  return [...groups].sort(([a], [b]) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b)));
+}
+
+function NewSite({ companies }: { companies: { id: string; name: string }[] }) {
   const router = useRouter();
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
-  const [client, setClient] = useState("");
+  const [companyId, setCompanyId] = useState<string | null>(null);
+  const [place, setPlace] = useState("");
   const [error, setError] = useState<string | null>(null);
   return (
     <VStack gap={3}>
@@ -164,10 +188,10 @@ function NewSite() {
             e.preventDefault();
             setError(null);
             try {
-              await createSite({ data: { code, name, client } });
+              await createSite({ data: { code, name, companyId, place } });
               setCode("");
               setName("");
-              setClient("");
+              setPlace("");
               await router.invalidate();
             } catch (err) {
               setError(
@@ -177,7 +201,7 @@ function NewSite() {
           }}
         >
           <VStack gap={4}>
-            <Grid columns={{ minWidth: 160, max: 3 }} gap={3}>
+            <Grid columns={{ minWidth: 160, max: 4 }} gap={3}>
               <TextInput
                 label="Code"
                 value={code}
@@ -192,11 +216,13 @@ function NewSite() {
                 isRequired
                 onChange={setName}
               />
+              <CompanyPicker companies={companies} value={companyId} onChange={setCompanyId} />
               <TextInput
-                label="Client"
-                value={client}
+                label="Location"
+                value={place}
+                placeholder="Buckeye, AZ"
                 isOptional
-                onChange={setClient}
+                onChange={setPlace}
               />
             </Grid>
             <HStack>

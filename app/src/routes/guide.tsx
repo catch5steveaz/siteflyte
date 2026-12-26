@@ -369,7 +369,46 @@ function Guide() {
         </section>
 
         <Section>
-          <H2 n={7}>Plans</H2>
+          <H2 n={7}>Markers and lines</H2>
+          <p>
+            On the 2D map, click <UI>Marker</UI>, click a spot such as a property
+            corner, and type its name. Click <UI>Line</UI> to draw a boundary:
+            click each corner and double-click to finish. Both can be recolored,
+            moved with <UI>Pan</UI> and deleted, and they show in 3D too.
+          </p>
+        </Section>
+
+        <Section>
+          <H2 n={8}>Companies and reports</H2>
+          <ol className={steps}>
+            <li>
+              On <UI>Companies</UI>, add the client, such as "GFT Ready Mix".
+            </li>
+            <li>
+              Pick that company for each of its sites: when you add the site, or
+              under <UI>Site details</UI> on its Manage page. Add the location
+              there too.
+            </li>
+            <li>
+              Under <UI>Reports</UI> on a site's Manage page, set the report date
+              and add the files, such as the stockpile report you exported from
+              Virtual Surveyor.
+            </li>
+            <li>
+              Back on <UI>Companies</UI>, click <UI>Share</UI> to make one link
+              for the client. It opens a page with all of the company's sites,
+              their maps, photos and reports, with no sign-in.
+            </li>
+          </ol>
+          <p>
+            A company link always shows the sites that are in the company at that
+            moment, so check the company before you move a site. "Public" links
+            never show reports.
+          </p>
+        </Section>
+
+        <Section>
+          <H2 n={9}>Plans</H2>
           <ol className={steps}>
             <li>
               Under <UI>Plan overlays</UI>, click <UI>Add a plan</UI>: a PDF
@@ -391,7 +430,7 @@ function Guide() {
         </Section>
 
         <section id="dxf" className="space-y-3">
-          <H2 n={8}>Design drawings (DXF) and project coordinates</H2>
+          <H2 n={10}>Design drawings (DXF) and project coordinates</H2>
           <p>
             Under <UI>Plan overlays</UI>, <UI>Add a plan</UI> also takes a
             DXF. The drawing is read in your browser and drawn on the map as
@@ -429,7 +468,7 @@ function Guide() {
         </section>
 
         <Section>
-          <H2 n={9}>Giving a client access</H2>
+          <H2 n={11}>Giving a client access</H2>
           <p>
             Clients don't sign in. You send them a <UI>share link</UI>. Under{" "}
             <UI>Share links</UI>:
@@ -488,7 +527,7 @@ function Guide() {
         </Section>
 
         <Section>
-          <H2 n={10}>What your client sees</H2>
+          <H2 n={12}>What your client sees</H2>
           <ul className={list}>
             <li>
               The site map with the orthomosaic over a satellite or topo
@@ -526,7 +565,7 @@ function Guide() {
         </Section>
 
         <Section>
-          <H2 n={11}>When something goes wrong</H2>
+          <H2 n={13}>When something goes wrong</H2>
           <ul className={list}>
             <li>
               <UI>A conversion fails:</UI> the date's page shows the reason in

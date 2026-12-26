@@ -2,7 +2,7 @@
 // The site manifest (data/<site>/site.json) lists flights; the selected flight lives in the URL hash
 // (#20261103) so switching between 2D and 3D keeps the date.
 // Where the site's data lives: the page's address names it, ?data=/data/<code> (signed-in staff) or
-// ?data=/s/<token>/data (share links). Same-origin paths only. With none named there is no site to
+// ?data=/s/<token>/data (share links) or ?data=/c/<token>/<code>/data (a company's link). Same-origin paths only. With none named there is no site to
 // show; only the viewer's own dev server falls back to /demo (Vite serves ../data there).
 import { hasHandover, handoverPanelHtml } from './handover.js';
 import { flightFileUrl, pickFlight, watchingFetch, markFlightUpdated, onFlightUpdated, flightsChanged, FLIGHT_UPDATED } from './flightfiles.js';
@@ -158,6 +158,13 @@ export function decorateHeader(site) {
     logo.onerror = () => { logo.remove(); sep.remove(); };
     brand.before(logo, sep);
   }
+  const header = document.querySelector('header');
+  const link = (href, text, css) => { const a = document.createElement('a'); a.href = href; a.textContent = text; a.style.cssText = `color:var(--accent);white-space:nowrap;${css}`; header.append(a); return a; };
+  // The site's report files, when there are any this viewer may open.
+  if (site.reports && !/\/reports(\.html)?$/.test(location.pathname)) link(`./reports.html?data=${DATA_BASE}`, 'Reports', 'margin-left:8px').id = 'to-reports';
+  // Opened from a company's link: the way back to its other sites.
+  const company = /^\/c\/[^/]+/.exec(DATA_BASE);
+  if (company) link(company[0], 'All sites', 'margin-left:auto');
   if (!DATA_BASE.startsWith('/data/')) return;
   const home = document.createElement('a');
   home.href = '/';
@@ -170,7 +177,7 @@ export function decorateHeader(site) {
     m.href = `/manage/${String(site.site).toLowerCase()}`;
     m.textContent = 'Manage';
     m.style.cssText = 'color:var(--accent);margin-left:auto';
-    document.querySelector('header').append(m);
+    header.append(m);
   }
 }
 

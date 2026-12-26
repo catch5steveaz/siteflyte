@@ -26,7 +26,8 @@ const MAX_DESCRIPTION = 2000;
 // Smaller than this (of the photo's side) is a stray click, not a box.
 const MIN_SIDE = 0.002;
 const ID = /^[0-9a-f-]{36}$/;
-const NOT_YOURS = "Only the person who marked this issue, or the site's staff can change it.";
+const NOT_YOURS =
+  "Only the person who marked this issue, or the site's staff can change it.";
 
 const t = schema.photoIssues;
 const columns = {
@@ -47,7 +48,11 @@ type Row = { by: string; owner: string };
 
 /** An issue as this caller sees it: no owner key, and no email address over a share link. */
 function shown<T extends Row>(access: MarkupAccess, { owner, ...r }: T) {
-  return { ...r, by: access.owner.startsWith("s:") ? publicBy(r.by) : r.by, mine: mayChange(access, owner) };
+  return {
+    ...r,
+    by: access.owner.startsWith("s:") ? publicBy(r.by) : r.by,
+    mine: mayChange(access, owner),
+  };
 }
 
 export async function handleIssues(
@@ -65,14 +70,22 @@ export async function handleIssues(
       .from(t)
       .innerJoin(
         schema.panoramas,
-        and(eq(schema.panoramas.id, t.photoId), eq(schema.panoramas.siteCode, site), isNull(schema.panoramas.deletedAt)),
+        and(
+          eq(schema.panoramas.id, t.photoId),
+          eq(schema.panoramas.siteCode, site),
+          isNull(schema.panoramas.deletedAt),
+        ),
       )
       .where(and(eq(t.siteCode, site), isNull(t.deletedAt)))
       .orderBy(asc(t.n));
-    return json({ canEdit: access.canEdit, issues: rows.map((r) => shown(access, r)) });
+    return json({
+      canEdit: access.canEdit,
+      issues: rows.map((r) => shown(access, r)),
+    });
   }
 
-  if (!["POST", "PATCH", "DELETE"].includes(request.method)) return text("Method not allowed", 405);
+  if (!["POST", "PATCH", "DELETE"].includes(request.method))
+    return text("Method not allowed", 405);
   if (!access.canEdit) return text("This link can't mark issues.", 403);
   if (!fromOwnPage(request)) return text("Forbidden", 403);
 
@@ -82,7 +95,12 @@ export async function handleIssues(
     if (body instanceof Response) return body;
     const input = parseIssue(body);
     const photoId = (body as { photoId?: unknown } | null)?.photoId;
-    if (!input?.box || input.severity === undefined || typeof photoId !== "string" || !ID.test(photoId))
+    if (
+      !input?.box ||
+      input.severity === undefined ||
+      typeof photoId !== "string" ||
+      !ID.test(photoId)
+    )
       return text("Not a valid issue", 400);
     const photo = await db.query.panoramas.findFirst({
       columns: { id: true },
@@ -99,7 +117,8 @@ export async function handleIssues(
       .select({ live: count(sql`CASE WHEN ${t.deletedAt} IS NULL THEN 1 END`) })
       .from(t)
       .where(eq(t.siteCode, site));
-    if ((stats?.live ?? 0) >= MAX_PER_SITE) return text(`A site holds at most ${MAX_PER_SITE} issues.`, 409);
+    if ((stats?.live ?? 0) >= MAX_PER_SITE)
+      return text(`A site holds at most ${MAX_PER_SITE} issues.`, 409);
     const [saved] = await db
       .insert(t)
       .values({
@@ -122,7 +141,10 @@ export async function handleIssues(
   if (rest.length !== 1 || !ID.test(id)) return text("Not found", 404);
   const live = and(eq(t.id, id), eq(t.siteCode, site), isNull(t.deletedAt));
   const [target] = await db.select({ owner: t.owner }).from(t).where(live);
-  if (!target) return request.method === "DELETE" ? json({ ok: true }) : text("Not found", 404);
+  if (!target)
+    return request.method === "DELETE"
+      ? json({ ok: true })
+      : text("Not found", 404);
   if (!mayChange(access, target.owner)) return text(NOT_YOURS, 403);
   if (request.method === "DELETE") {
     await softDelete(env.DB, "issue", site, id, access.by);
@@ -135,39 +157,68 @@ export async function handleIssues(
   const { box, ...fields } = input;
   const change = { ...fields, ...box };
   if (Object.keys(change).length === 0) return text("Nothing to change", 400);
-  const [updated] = await db.update(t).set(change).where(live).returning(columns);
+  const [updated] = await db
+    .update(t)
+    .set(change)
+    .where(live)
+    .returning(columns);
   return updated ? json(shown(access, updated)) : text("Not found", 404);
 }
 
 type Box = { x: number; y: number; w: number; h: number };
 
 /** The parts of an issue that are there; null when any is the wrong type or out of range. */
-export function parseIssue(body: unknown): { box?: Box; severity?: number; description?: string } | null {
+export function parseIssue(
+  body: unknown,
+): { box?: Box; severity?: number; description?: string } | null {
   if (!body || typeof body !== "object") return null;
   const b = body as Record<string, unknown>;
   const out: { box?: Box; severity?: number; description?: string } = {};
   if (b.severity !== undefined) {
-    if (typeof b.severity !== "number" || !Number.isInteger(b.severity) || b.severity < 1 || b.severity > 5) return null;
+    if (
+      typeof b.severity !== "number" ||
+      !Number.isInteger(b.severity) ||
+      b.severity < 1 ||
+      b.severity > 5
+    )
+      return null;
     out.severity = b.severity;
   }
   if (b.description !== undefined) {
-    if (typeof b.description !== "string" || b.description.length > MAX_DESCRIPTION) return null;
+    if (
+      typeof b.description !== "string" ||
+      b.description.length > MAX_DESCRIPTION
+    )
+      return null;
     out.description = b.description.trim();
   }
   const side = [b.x, b.y, b.w, b.h];
   if (side.some((v) => v !== undefined)) {
-    if (!side.every((v): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1)) return null;
+    if (
+      !side.every(
+        (v): v is number =>
+          typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1,
+      )
+    )
+      return null;
     const [x, y, w, h] = side;
-    if (w < MIN_SIDE || h < MIN_SIDE || x + w > 1.000001 || y + h > 1.000001) return null;
+    if (w < MIN_SIDE || h < MIN_SIDE || x + w > 1.000001 || y + h > 1.000001)
+      return null;
     out.box = { x, y, w, h };
   }
   return out;
 }
 
 function json(data: unknown, status = 200) {
-  return Response.json(data, { status, headers: { "cache-control": "no-store" } });
+  return Response.json(data, {
+    status,
+    headers: { "cache-control": "no-store" },
+  });
 }
 
 function text(message: string, status: number) {
-  return new Response(message, { status, headers: { "content-type": "text/plain" } });
+  return new Response(message, {
+    status,
+    headers: { "content-type": "text/plain" },
+  });
 }

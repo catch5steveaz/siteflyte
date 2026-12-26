@@ -363,7 +363,7 @@ describe("claimSiteCrs", () => {
   const empty: typeof sites.$inferSelect = {
     code: "TS17",
     name: "Test",
-    client: null,
+    client: null, companyId: null, place: "",
     ownerPilotId: null,
     closedAt: null,
     crsClaimedBy: null,
