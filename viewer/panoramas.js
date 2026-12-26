@@ -17,48 +17,23 @@ import ImageLayer from 'ol/layer/Image.js';
 import Static from 'ol/source/ImageStatic.js';
 import Projection from 'ol/proj/Projection.js';
 import { fromLonLat } from 'ol/proj.js';
-import { Style, Stroke, Fill, Text, Icon, Circle as CircleStyle } from 'ol/style.js';
+import { Style, Icon } from 'ol/style.js';
 import { setupVideos, minutes } from './videos.js';
 import { esc } from './handover.js';
+import { facingSvg, spotScale, spotSvg } from './marks.js';
 import { carouselOf, stepIndex } from './carousel.js';
 
 const FT_PER_M = 3.28084;
-const pinStyle = (hover) => new Style({
-  image: new CircleStyle({
-    radius: hover ? 14 : 12,
-    fill: new Fill({ color: '#14171c' }),
-    stroke: new Stroke({ color: '#ffffff', width: 2 }),
-  }),
-  text: new Text({ text: '360', font: 'bold 9px system-ui, sans-serif', fill: new Fill({ color: '#ffffff' }) }),
-  zIndex: 10,
-});
-const PIN = pinStyle(false), PIN_HOVER = pinStyle(true);
-
-// A photo pin: a dot with a camera, and an arrow pointing the way the camera faced (it turns
-// with the map). The `Map` name here is OpenLayers', so the style cache is a plain object.
-const PHOTO_SVG = 'data:image/svg+xml;utf8,' + encodeURIComponent(
-  '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">'
-  + '<path d="M16 1 L22 10 L10 10 Z" fill="#ffffff" stroke="#14171c" stroke-width="1.5" stroke-linejoin="round"/>'
-  + '<circle cx="16" cy="18" r="8.5" fill="#14171c" stroke="#ffffff" stroke-width="2"/>'
-  + '<rect x="11.5" y="15" width="9" height="6.5" rx="1.2" fill="#ffffff"/>'
-  + '<circle cx="16" cy="18.25" r="1.9" fill="#14171c"/></svg>');
-const photoStyles = {};
-function photoStyle(p, hover) {
-  const k = `${Math.round(p.yaw ?? 0)}:${hover}`;
-  photoStyles[k] ??= new Style({
-    image: new Icon({
-      src: PHOTO_SVG,
-      // The dot's center, not the arrow, sits on the spot.
-      anchor: [16, 18],
-      anchorXUnits: 'pixels',
-      anchorYUnits: 'pixels',
-      scale: hover ? 1.2 : 1,
-      rotation: ((p.yaw ?? 0) * Math.PI) / 180,
-      rotateWithView: true,
-    }),
-    zIndex: 9,
-  });
-  return photoStyles[k];
+// A panorama's pin is a globe, a photo's a camera with an arrow on its rim the way the camera faced.
+// The arrow turns with the map; the pictures stay upright (marks.js).
+const spots = {};
+function spotStyle(p, hover, res) {
+  const photo = p.kind === 'photo', scale = spotScale(res, hover);
+  const yaw = photo && Number.isFinite(p.yaw) ? Math.round(p.yaw) : null;
+  return (spots[`${photo}:${yaw}:${scale}`] ??= [
+    ...(yaw === null ? [] : [new Style({ image: new Icon({ src: facingSvg, scale, rotation: (yaw * Math.PI) / 180, rotateWithView: true }) })]),
+    new Style({ image: new Icon({ src: spotSvg(photo ? 'photo' : 'pano'), scale }) }),
+  ]);
 }
 
 // "2026-11-17 7:54 AM" from the camera's local time "2026-11-17T07:54:40".
@@ -103,10 +78,11 @@ export function setupPanoramas({ map, dataBase, toggle, count, photoToggle, phot
   const source = new VectorSource();
   const photoSource = new VectorSource();
   let hovered = null;
-  const layer = new VectorLayer({ source, style: (f) => (f === hovered ? PIN_HOVER : PIN), zIndex: 10 });
+  const style = (f, res) => spotStyle(f.get('pano'), f === hovered, res);
+  const layer = new VectorLayer({ source, style, zIndex: 10 });
   const photoLayer = new VectorLayer({
     source: photoSource,
-    style: (f) => photoStyle(f.get('pano'), f === hovered),
+    style,
     zIndex: 9,
   });
   map.addLayer(photoLayer);
@@ -117,6 +93,9 @@ export function setupPanoramas({ map, dataBase, toggle, count, photoToggle, phot
     describe: (v) => ({ name: nameOf(v), caption: captionOf(v) }),
   });
   const pinLayers = (l) => l === layer || l === photoLayer || l === videos.layer;
+  // The same pictures beside their names in the list of layers.
+  for (const [box, kind] of [[toggle, 'pano'], [photoToggle, 'photo']])
+    box?.after(' ', Object.assign(new Image(20, 20), { src: spotSvg(kind), alt: '', className: 'lyr-spot' }));
   let all = [];
   let dir = null;
 

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isLineKind, isMark, kindColor, listLabel, mapLabel, markerText } from './marks.js';
+import { isLineKind, isMark, kindColor, listLabel, mapLabel, markerText, spotScale, spotSvg } from './marks.js';
 
 test('markers and lines show names; measurements show numbers', () => {
   assert.equal(mapLabel({ n: 4, kind: 'Marker', name: 'NW Corner', label: 'Marker' }), 'NW Corner');
@@ -20,4 +20,11 @@ test('kinds and colors', () => {
 
 test('a marker says where it is', () => {
   assert.match(markerText([727391.071, 390353.59], [-103.732674, 32.071738], 'ft'), /727391\.07 ft[^]*32\.071738[^]*-103\.732674/);
+});
+
+test('photo and panorama spots differ, and shrink from far off', () => {
+  assert.notEqual(spotSvg('photo'), spotSvg('pano'));
+  assert.ok(!/undefined/.test(decodeURIComponent(spotSvg('photo') + spotSvg('pano'))));
+  assert.ok(spotScale(2, false) < spotScale(0.7, false) && spotScale(0.7, false) < spotScale(0.1, false));
+  assert.ok(spotScale(0.1, true) > spotScale(0.1, false));
 });

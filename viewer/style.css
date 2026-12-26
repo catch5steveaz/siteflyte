@@ -282,3 +282,4 @@ body.no-measure #markups-label, body.no-measure #measure-list, body.no-measure #
 .no-3d p { margin:0 0 14px; line-height:1.5; }
 .no-3d a { display:inline-block; margin:4px; padding:10px 16px; border-radius:7px; background:var(--accent); color:var(--on-accent); font-weight:700; text-decoration:none; }
 .no-3d a.second { background:none; color:var(--accent); border:1px solid var(--accent); }
+.lyr-spot { vertical-align:-5px; }
