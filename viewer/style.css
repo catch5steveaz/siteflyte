@@ -268,3 +268,17 @@ body.no-measure #markups-label, body.no-measure #measure-list, body.no-measure #
 .cam-spot span { position:absolute; left:16px; top:-14px; padding:5px 9px; border-radius:5px; background:rgba(20,23,28,.85); color:#fff; font:600 13px system-ui, sans-serif; white-space:nowrap; }
 .cam-spot span:empty, .cam-spot[hidden] { display:none; }
 @media (max-width:700px) { .cam-spot span { left:0; top:16px; transform:translateX(-50%); } }
+/* 2D | 3D at the top: the view you are in is filled in. */
+.view-switch { display:inline-flex; flex:none; border:1px solid var(--accent); border-radius:7px; overflow:hidden; font-weight:700; line-height:1; }
+.view-switch > * { padding:8px 15px; color:var(--accent); text-decoration:none; white-space:nowrap; }
+.view-switch > [aria-current] { background:var(--accent); color:var(--on-accent); }
+.view-switch > a:hover { background:#262b33; }
+.view-switch > a:focus-visible { outline:2px solid #fff; outline-offset:-3px; }
+@media (max-width:600px) { .view-switch > * { padding:8px 10px; } }
+/* In place of a black screen when a date has nothing to show in 3D. */
+.no-3d { grid-area:map; align-self:center; justify-self:center; z-index:4; max-width:min(440px, calc(100% - 64px)); padding:22px 24px; border:1px solid var(--line); border-radius:10px; background:var(--panel); text-align:center; }
+.no-3d[hidden] { display:none; }
+.no-3d h2 { margin:0 0 8px; font-size:18px; text-transform:none; letter-spacing:0; color:var(--text); }
+.no-3d p { margin:0 0 14px; line-height:1.5; }
+.no-3d a { display:inline-block; margin:4px; padding:10px 16px; border-radius:7px; background:var(--accent); color:var(--on-accent); font-weight:700; text-decoration:none; }
+.no-3d a.second { background:none; color:var(--accent); border:1px solid var(--accent); }

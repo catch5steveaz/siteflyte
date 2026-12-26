@@ -12,9 +12,10 @@
 <body>
   <header class="topbar">
     <strong class="brand"><img src="/brand-logo-small.png" alt="" /><span>Top Flight Aerial</span></strong><span class="sep">|</span><span id="site-name">…</span><span class="sep">—</span><span id="flight">…</span>
-    <span class="sep">|</span><a id="to-2d" href="./map.html" style="color:var(--accent)">2D</a> <span>· 3D</span>
+    <span class="sep">|</span><span class="view-switch" role="group" aria-label="View"><a id="to-2d" href="./map.html" title="Flat map">2D</a><span aria-current="page">3D</span></span>
   </header>
   <nav id="timeline" class="timeline" aria-label="Flight dates"></nav>
+  <div id="no-3d" class="no-3d" role="status" hidden></div>
   <aside class="panel">
     <h2>Layers</h2>
     <label><input type="checkbox" id="lyr-surface" checked /> 3D surface</label>

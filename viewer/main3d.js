@@ -17,7 +17,7 @@ import { parseView, viewHash, makeSwipe, setupComparePanel } from './compare.js'
 import { siteCrs, footerText, NO_SYSTEM } from './crs.js';
 import { NO_FLIGHTS, withFlightVersion } from './flightfiles.js';
 import { setupMeasure3d } from './measure3d.js';
-import { threeDNote, DETAIL_KEY, detailLevel, detailThreshold } from './threed.js';
+import { threeDButton, threeDNote, DETAIL_KEY, detailLevel, detailThreshold } from './threed.js';
 
 const $ = (id) => document.getElementById(id);
 const status = (m) => { $('status').textContent = m; };
@@ -219,7 +219,19 @@ for (const s of sets) {
   }).catch(() => {});
 }
 // A date whose 3D is still converting, or failed, says so rather than looking broken.
-if (!sets.some((s) => s.cloud || s.surface)) status((!view.compare && threeDNote(view.flight)) || 'No 3D data for this date yet. It needs an elevation model (DSM) or a point cloud.');
+if (!sets.some((s) => s.cloud || s.surface || s.mesh)) {
+  const why = (!view.compare && threeDNote(view.flight)) || 'This date has no elevation model (DSM), and the 3D view is made from it.';
+  status(why);
+  const box = $('no-3d');
+  const add = (tag, props) => box.appendChild(Object.assign(document.createElement(tag), props));
+  add('h2', { textContent: `No 3D view for ${flights.map((f) => f.date).join(' and ')}` });
+  add('p', { textContent: site.manage && !threeDNote(view.flight ?? {}) ? `${why} To add it, upload the orthomosaic and the DSM together for this date on the Manage page. From Virtual Surveyor, those are the .Ii and .Ei files.` : why });
+  add('a', { textContent: 'Back to the 2D map', href: $('to-2d').href });
+  // The latest date that does have one.
+  const other = site.flights.filter((f) => threeDButton(f).ready).at(-1);
+  if (other) add('a', { className: 'second', textContent: `Open ${other.date} in 3D`, href: `./3d.html${location.search}#${other.dir}` });
+  box.hidden = false;
+}
 
 const each = (fn) => sets.forEach((s) => fn(s));
 $('lyr-surface').onchange = (e) => each((s) => { if (s.terrain) { s.terrain.map.visible = e.target.checked; instance.notifyChange(s.terrain.map); } });

@@ -867,6 +867,13 @@ export function FlightsSection({
               the orthomosaic, elevation model and point cloud stay as they are.
             </p>
           )}
+          {!meshOnly && picked.found.missing.includes("dsm") && !picked.found.error && (
+            <p className="rounded-md border border-destructive p-2 font-medium text-destructive">
+              No DSM found. This flight will have no 3D view, elevations or
+              volumes. From Virtual Surveyor, pick the .Ei file together with
+              the .Ii file.
+            </p>
+          )}
           {!meshOnly && picked.found.missing.length > 0 && !picked.found.error && (
             <p className="text-xs text-muted-foreground">
               Without the{" "}
