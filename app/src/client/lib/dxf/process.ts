@@ -4,7 +4,7 @@ import { readDxf } from "./read";
 import { removeStrays, straysNote } from "./strays";
 import type { DrawingMeta, Linework } from "./types";
 
-export const NOTHING_MESSAGE = "This drawing has nothing SiteFlyte can show yet.";
+export const NOTHING_MESSAGE = "This drawing has nothing the portal can show yet.";
 
 export type DxfResult =
   | { type: "done"; linework: Linework; meta: DrawingMeta }

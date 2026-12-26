@@ -14,7 +14,7 @@ describe("markupBy", () => {
     expect(markupBy("  Sky Co ")).toBe("Sky Co");
   });
   it("falls back when no name is set", () => {
-    expect(markupBy(undefined)).toBe("SiteFlyte");
-    expect(markupBy(" ")).toBe("SiteFlyte");
+    expect(markupBy(undefined)).toBe("Top Flight Aerial");
+    expect(markupBy(" ")).toBe("Top Flight Aerial");
   });
 });

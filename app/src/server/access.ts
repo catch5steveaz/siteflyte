@@ -22,7 +22,7 @@ export function isOwner(user: Pick<AppUser, "role">): boolean {
 
 /** Name a signed-in person's markups are signed with: the organization, never an email. */
 export function markupBy(orgName: string | undefined): string {
-  return orgName?.trim() || "SiteFlyte";
+  return orgName?.trim() || "Top Flight Aerial";
 }
 
 export type SiteAccess = { open: boolean; manage: boolean };

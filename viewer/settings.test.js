@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { orgName, contactOf, esriKey, sourceUrl } from './settings.js';
 
-test('nothing set: SiteFlyte, no contact, no Esri key', () => {
+test('nothing set: Top Flight Aerial, no contact, no Esri key', () => {
   for (const site of [undefined, {}, { org: ' ', contact: null, esriKey: null }]) {
-    assert.equal(orgName(site), 'SiteFlyte');
+    assert.equal(orgName(site), 'Top Flight Aerial');
     assert.deepEqual(contactOf(site), { name: '', phone: '', email: '' });
     assert.equal(esriKey(site), '');
   }

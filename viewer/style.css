@@ -1,4 +1,4 @@
-:root { --bg:#14171c; --panel:#1d2128; --line:#2c323c; --text:#e6e9ee; --muted:#9aa3ae; --accent:#2f8fff; }
+:root { --bg:#14171c; --panel:#1d2128; --line:#2c323c; --text:#e6e9ee; --muted:#9aa3ae; --accent:#f9ae15; --on-accent:#14171c; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin:0; height:100%; background:var(--bg); color:var(--text); font:14px/1.4 system-ui, sans-serif; }
@@ -6,13 +6,16 @@ body { display:grid; grid-template: "top top" 44px "tl tl" auto "panel map" 1fr 
 .topbar .client-logo { display:block; height:28px; width:auto; max-width:180px; object-fit:contain; flex:none; }
 @media (max-width:600px) { .topbar .client-logo { height:20px; max-width:80px; } }
 .topbar { grid-area:top; display:flex; gap:8px; align-items:center; padding:0 14px; border-bottom:1px solid var(--line); background:var(--panel); }
+.brand { display:flex; align-items:center; gap:8px; flex:none; color:inherit; font-weight:600; text-decoration:none; }
+.brand img { display:block; height:34px; width:auto; }
+@media (max-width:600px) { .brand span { display:none; } }
 .sep { color:var(--muted); }
 .panel { grid-area:panel; padding:10px 14px; border-right:1px solid var(--line); background:var(--panel); overflow:auto; }
 .panel h2 { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:16px 0 8px; }
 .panel label { display:block; padding:4px 0; }
 .tools { display:flex; flex-wrap:wrap; gap:6px; }
 .tools button { background:#262b33; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:5px 10px; cursor:pointer; }
-.tools button.on { background:var(--accent); border-color:var(--accent); }
+.tools button.on { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
 .volopts { margin-top:10px; display:grid; gap:6px; }
 .volopts label { padding:0; }
 .volopts select, .volopts input[type=number] { width:100%; margin-top:3px; background:#262b33; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:5px; }
@@ -163,7 +166,7 @@ body.details-open .details-handle { margin-right:min(300px, 85vw); }
 .plan-edit input { width:76px; background:#262b33; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:3px 6px; }
 .plan-btn { background:#262b33; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:4px 10px; cursor:pointer; }
 .plan-btn:hover { background:#3a404a; }
-.plan-btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+.plan-btn.primary { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
 .plan-btn[aria-pressed=true] { background:#f59e0b; border-color:#f59e0b; color:#111; }
 .plan-edit input[type=checkbox] { width:auto; }
 /* Matched point pairs while placing: number, how far off the fit leaves it, remove. */
@@ -213,4 +216,4 @@ body.no-measure #markups-label, body.no-measure #measure-list, body.no-measure #
 
 /* A flight replaced while the page is open (site.js watchFlightUpdates): one banner, not blocking. */
 .flight-updated { position:fixed; top:56px; left:50%; transform:translateX(-50%); z-index:50; display:flex; gap:12px; align-items:center; padding:8px 12px; background:var(--panel); color:var(--text); border:1px solid #ffcc00; border-radius:8px; box-shadow:0 4px 16px rgba(0,0,0,.4); font-size:13px; }
-.flight-updated button { background:var(--accent); color:#fff; border:0; border-radius:6px; padding:5px 12px; cursor:pointer; }
+.flight-updated button { background:var(--accent); color:var(--on-accent); border:0; border-radius:6px; padding:5px 12px; cursor:pointer; }

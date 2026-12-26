@@ -11,7 +11,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { ThemePreferenceRadio } from "@/client/components/ThemePreferenceMenuItems";
 
 /** The column the bar and the page share. */
-const COLUMN = 768;
+const COLUMN = 1000;
 
 /**
  * The frame every page sits in: the bar (name, an optional breadcrumb, the theme pick),
@@ -33,12 +33,12 @@ export function AppShell({
         height="fill"
         contentWidth={wide ? undefined : COLUMN}
         header={
-          <LayoutHeader hasDivider label="SiteFlyte">
+          <LayoutHeader hasDivider label="Top Flight Aerial">
             <HStack vAlign="center" gap={4} wrap="wrap">
               <StackItem size="fill">
                 <HStack vAlign="center" gap={4} wrap="wrap">
                   <a href="/" aria-label="Your sites">
-                    <Text weight="semibold">SiteFlyte</Text>
+                    <Brand />
                   </a>
                   {nav}
                 </HStack>
@@ -61,6 +61,16 @@ export function AppShell({
   );
 }
 
+/** The company's logo and name, at the left of the bar. */
+function Brand() {
+  return (
+    <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
+      <img src="/brand-logo-small.png" alt="" width={46} height={40} />
+      <Text weight="semibold">Top Flight Aerial</Text>
+    </span>
+  );
+}
+
 /**
  * The foot of every page: what this is and where its source code can be had. The license
  * (AGPL-3.0) asks that everyone who uses a copy can get the code it runs; the address comes
@@ -70,7 +80,7 @@ export function SourceNote() {
   const { sourceUrl } = useLoaderData({ from: "__root__" });
   return (
     <Text type="supporting" color="secondary">
-      SiteFlyte is open-source software (AGPL-3.0).{" "}
+      Based on SiteFlyte, open-source software (AGPL-3.0).{" "}
       <a href={sourceUrl} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "underline" }}>
         Source code
       </a>

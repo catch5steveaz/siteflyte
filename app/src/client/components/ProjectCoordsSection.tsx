@@ -257,7 +257,7 @@ export function ProjectCoordsSection({
       <Heading level={2}>Project coordinates</Heading>
       <Text type="supporting" color="secondary">
         Drawings from engineers often use their own coordinates. Load the surveyor's control points and your
-        shots of the same points, and SiteFlyte works out how to put their drawings on this site.
+        shots of the same points, and the portal works out how to put their drawings on this site.
       </Text>
       {current && (
         <div className="rounded-lg border border-border px-3 py-2 text-sm">

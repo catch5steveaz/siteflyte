@@ -11,7 +11,7 @@ import { SourceNote } from "@/client/components/AppShell";
 // The only page a signed-out visitor can open. It talks to /auth/code and /auth/verify
 // (src/server/authRoutes.ts) and loads no data of its own.
 export const Route = createFileRoute("/sign-in")({
-  head: () => ({ meta: [{ title: "Sign in · SiteFlyte" }] }),
+  head: () => ({ meta: [{ title: "Sign in · Top Flight Aerial" }] }),
   component: SignIn,
 });
 
@@ -76,10 +76,10 @@ function SignIn() {
   }
 
   return (
-    <main style={{ maxWidth: 420, margin: "12vh auto", padding: "0 20px" }}>
+    <main style={{ maxWidth: 420, margin: "6vh auto", padding: "0 20px" }}>
       <VStack gap={5}>
         <VStack gap={1}>
-          <Text weight="semibold">SiteFlyte</Text>
+          <img src="/brand-logo.png" alt="Top Flight Aerial" width={206} height={180} style={{ margin: "0 auto 12px" }} />
           <Heading level={1}>Sign in</Heading>
         </VStack>
         {signedOut && !error && step === "email" && <Banner status="success" title="You're signed out." />}
@@ -162,7 +162,7 @@ function SignIn() {
           )}
         </Card>
         <Text type="supporting" color="secondary">
-          Accounts are for the owner and staff of this copy. If someone sent you a link to a site,
+          Accounts are for the owner and staff of Top Flight Aerial. If someone sent you a link to a site,
           open that link instead: it needs no sign-in.
         </Text>
         <SourceNote />

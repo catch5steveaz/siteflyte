@@ -78,7 +78,7 @@ describe("pausedResponse", () => {
     expect(r.headers.get("content-security-policy")).toContain("default-src 'none'");
     const html = await r.text();
     expect(html).toContain("This site is paused");
-    expect(html).toContain("This SiteFlyte copy has been paused. Nothing has been deleted.");
+    expect(html).toContain("This portal has been paused. Nothing has been deleted.");
     expect(html).toContain("To turn it back on, contact Wet Dog Drones: Michael, a@b.com.");
     expect(html).toContain("Source code");
   });
@@ -96,7 +96,7 @@ describe("pausedResponse", () => {
     ]) {
       const r = pausedResponse(request, env);
       expect(r.status).toBe(503);
-      expect(await r.text()).toBe("This SiteFlyte copy is paused.");
+      expect(await r.text()).toBe("This portal is paused.");
     }
   });
 });

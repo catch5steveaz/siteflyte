@@ -44,7 +44,7 @@ if (!site.flights.length) {
   $('flight').textContent = '';
   $('site-name').textContent = site.name ?? site.site;
   decorateHeader(site);
-  document.title = `${site.name ?? site.site} · SiteFlyte`;
+  document.title = `${site.name ?? site.site} · Top Flight Aerial`;
   // A module can't return early: wait forever so nothing below runs (and nothing is logged).
   await new Promise(() => {});
 }
@@ -55,7 +55,7 @@ if (!crs) {
   $('flight').textContent = '';
   $('site-name').textContent = site.name ?? site.site;
   decorateHeader(site);
-  document.title = `${site.name ?? site.site} · SiteFlyte`;
+  document.title = `${site.name ?? site.site} · Top Flight Aerial`;
   await new Promise(() => {});
 }
 watchFlightUpdates(site);
@@ -1019,7 +1019,7 @@ function applyView(v) {
 const selectFlight = (f) => applyView({ compare: false, flight: f });
 $('site-name').textContent = site.name ?? site.site;
 decorateHeader(site);
-document.title = `${site.name ?? site.site} · SiteFlyte`;
+document.title = `${site.name ?? site.site} · Top Flight Aerial`;
 setupComparePanel($('compare'), site, view, applyView);
 applyView(view);
 

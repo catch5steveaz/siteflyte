@@ -76,7 +76,7 @@ test('esc turns markup into plain text (used for the 360° caption, F-02)', () =
 
 test('without settings in site.json: neutral brand, no contact line', () => {
   const html = handoverSheetHtml({ site: 'DEMO', crs: 'EPSG:6428+6360', proj4: EPSG6428_PROJ4 }, flight);
-  assert.ok(html.includes('<div class="ho-brand">SiteFlyte</div>'));
+  assert.ok(html.includes('<div class="ho-brand">Top Flight Aerial</div>'));
   assert.ok(html.includes('<footer class="ho-foot"></footer>'));
   assert.ok(!html.includes('Questions:'));
 });

@@ -30,7 +30,7 @@ export type EmailEnv = {
 
 /** The name shown as the sender: the organization's name, with nothing that could break a header. */
 export function senderName(orgName: string | undefined): string {
-  return (orgName ?? "").replace(/[^\p{L}\p{N} .,&'-]/gu, "").trim().slice(0, 60) || "SiteFlyte";
+  return (orgName ?? "").replace(/[^\p{L}\p{N} .,&'-]/gu, "").trim().slice(0, 60) || "Top Flight Aerial";
 }
 
 const ADDRESS = /^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/i;
@@ -125,7 +125,7 @@ export function codeMail(to: string, code: string, origin: string, orgName: stri
 export function inviteMail(to: string, origin: string, orgName: string | undefined, invitedBy: string): Mail {
   const name = senderName(orgName);
   const link = `${new URL(origin).origin}/sign-in`;
-  const where = name === "SiteFlyte" ? "SiteFlyte" : `${name} on SiteFlyte`;
+  const where = `the ${name} portal`;
   return {
     to,
     subject: `You've been added to ${where}`,

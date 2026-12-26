@@ -2,7 +2,7 @@
 // site.json. Nothing here is built into the viewer's files, so one built viewer serves any copy
 // and a key never sits in a repository or a build.
 //
-//   ORG_NAME        who delivers the data: the handover sheet's heading (default "SiteFlyte")
+//   ORG_NAME        who delivers the data: the handover sheet's heading (default "Top Flight Aerial")
 //   CONTACT_NAME    } the "Questions:" line at the foot of the handover sheet; each part is
 //   CONTACT_PHONE   } optional, and with none set the line is left off
 //   CONTACT_EMAIL   }
@@ -22,8 +22,8 @@ export type ViewerSettings = {
   sourceUrl: string;
 };
 
-/** The project's own repository: right for a copy that runs the code unchanged. */
-export const DEFAULT_SOURCE_URL = "https://github.com/Jystmik3/siteflyte";
+/** This changed version's own repository, as the license asks. */
+export const DEFAULT_SOURCE_URL = "https://github.com/catch5steveaz/siteflyte";
 
 type Env = {
   ORG_NAME?: string;
@@ -55,7 +55,7 @@ export function sourceUrl(env: Pick<Env, "SOURCE_URL">): string {
 export function viewerSettings(env: Env): ViewerSettings {
   const key = typeof env.ESRI_KEY === "string" ? env.ESRI_KEY.trim() : "";
   return {
-    org: text(env.ORG_NAME) || "SiteFlyte",
+    org: text(env.ORG_NAME) || "Top Flight Aerial",
     contact: {
       name: text(env.CONTACT_NAME),
       phone: text(env.CONTACT_PHONE),

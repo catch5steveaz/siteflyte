@@ -24,7 +24,7 @@ if (!site.flights.length) {
   $('flight').textContent = '';
   $('site-name').textContent = site.name ?? site.site;
   decorateHeader(site);
-  document.title = `${site.name ?? site.site} · SiteFlyte`;
+  document.title = `${site.name ?? site.site} · Top Flight Aerial`;
   // A module can't return early: wait forever so nothing below runs (and nothing is logged).
   await new Promise(() => {});
 }
@@ -35,7 +35,7 @@ if (!siteDef) {
   $('flight').textContent = '';
   $('site-name').textContent = site.name ?? site.site;
   decorateHeader(site);
-  document.title = `${site.name ?? site.site} · SiteFlyte`;
+  document.title = `${site.name ?? site.site} · Top Flight Aerial`;
   await new Promise(() => {});
 }
 watchFlightUpdates(site);
@@ -50,7 +50,7 @@ const showsMesh = (f) => has(f, 'mesh') && !view.compare;
 $('flight').textContent = view.compare ? `${view.a.date}  ⇄  ${view.b.date}` : view.flight.date;
 $('site-name').textContent = site.name ?? site.site;
 decorateHeader(site);
-document.title = `${site.name ?? site.site} · SiteFlyte`;
+document.title = `${site.name ?? site.site} · Top Flight Aerial`;
 $('to-2d').href = `./map.html${location.search}${viewHash(view)}`;
 // Giro3D entities are heavy to swap in place; a date or compare change reloads the page on the new hash.
 const go = (v) => { location.hash = viewHash(v).slice(1); location.reload(); };

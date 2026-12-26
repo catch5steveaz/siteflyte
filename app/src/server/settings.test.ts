@@ -2,15 +2,15 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_SOURCE_URL, sourceUrl, viewerSettings } from "./settings";
 
 describe("viewerSettings", () => {
-  it("is neutral with nothing set: SiteFlyte, no contact, no Esri key", () => {
+  it("is neutral with nothing set: Top Flight Aerial, no contact, no Esri key", () => {
     expect(viewerSettings({})).toEqual({
-      org: "SiteFlyte",
+      org: "Top Flight Aerial",
       contact: { name: "", phone: "", email: "" },
       esriKey: null,
       sourceUrl: DEFAULT_SOURCE_URL,
     });
     expect(viewerSettings({ ORG_NAME: "  ", ESRI_KEY: "" }).org).toBe(
-      "SiteFlyte",
+      "Top Flight Aerial",
     );
   });
 

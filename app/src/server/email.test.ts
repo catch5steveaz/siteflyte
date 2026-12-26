@@ -24,7 +24,7 @@ describe("mailerFor", () => {
     expect(calls[0].url).toBe("https://api.resend.com/emails");
     expect((calls[0].init.headers as Record<string, string>).authorization).toBe("Bearer re_test");
     expect(JSON.parse(String(calls[0].init.body))).toEqual({
-      from: "SiteFlyte <signin@example.com>",
+      from: "Top Flight Aerial <signin@example.com>",
       to: [mail.to],
       subject: "S",
       text: "T",
@@ -83,7 +83,7 @@ describe("the messages", () => {
 
   it("keeps an organization name from breaking the header or the page", () => {
     expect(senderName(`Evil" <x@y.com>\r\nBcc: z@z.com`)).toBe("Evil x@y.comBcc z@z.com".replace(/@/g, ""));
-    expect(senderName("")).toBe("SiteFlyte");
+    expect(senderName("")).toBe("Top Flight Aerial");
     const m = codeMail("sam@example.com", "048213", "https://demo.example.com", "<script>alert(1)</script>");
     expect(m.html).not.toContain("<script>");
   });

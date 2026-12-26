@@ -48,7 +48,7 @@ export function pausedResponse(request: Request, env: PauseEnv): Response {
   const headers = { "cache-control": "no-store", "x-robots-tag": "noindex" };
   const wantsPage = request.method === "GET" && (request.headers.get("accept") ?? "").includes("text/html");
   if (!wantsPage)
-    return new Response("This SiteFlyte copy is paused.", {
+    return new Response("This portal is paused.", {
       status: 503,
       headers: { ...headers, "content-type": "text/plain; charset=utf-8" },
     });
@@ -59,7 +59,7 @@ export function pausedResponse(request: Request, env: PauseEnv): Response {
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Paused</title></head>
 <body>
 <h1>This site is paused</h1>
-<p>This SiteFlyte copy has been paused. Nothing has been deleted.</p>
+<p>This portal has been paused. Nothing has been deleted.</p>
 <p>To turn it back on, contact ${escapeHtml(org)}${reach ? `: ${reach}` : ""}.</p>
 <p><a href="${escapeHtml(sourceUrl(env))}">Source code</a></p>
 </body>

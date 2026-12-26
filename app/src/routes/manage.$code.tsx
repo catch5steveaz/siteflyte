@@ -54,8 +54,8 @@ export const Route = createFileRoute("/manage/$code")({
       {
         title:
           loaderData && loaderData.found
-            ? `Manage ${loaderData.site.name} · SiteFlyte`
-            : "No site found · SiteFlyte",
+            ? `Manage ${loaderData.site.name} · Top Flight Aerial`
+            : "No site found · Top Flight Aerial",
       },
     ],
   }),

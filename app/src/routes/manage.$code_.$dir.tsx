@@ -25,8 +25,8 @@ export const Route = createFileRoute("/manage/$code_/$dir")({
       {
         title:
           loaderData && loaderData.found && isDay(params.dir)
-            ? `${longDate(params.dir)} · ${loaderData.site.name} · SiteFlyte`
-            : "No date found · SiteFlyte",
+            ? `${longDate(params.dir)} · ${loaderData.site.name} · Top Flight Aerial`
+            : "No date found · Top Flight Aerial",
       },
     ],
   }),

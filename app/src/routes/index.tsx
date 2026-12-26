@@ -28,7 +28,7 @@ import { createSite, getSites } from "@/serverFunctions/sites";
 
 export const Route = createFileRoute("/")({
   loader: () => getSites(),
-  head: () => ({ meta: [{ title: "Your sites · SiteFlyte" }] }),
+  head: () => ({ meta: [{ title: "Your sites · Top Flight Aerial" }] }),
   component: Sites,
 });
 

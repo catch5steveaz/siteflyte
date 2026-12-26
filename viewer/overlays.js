@@ -209,9 +209,9 @@ function planLayer(o, dataBase, getDraft) {
 }
 
 // ---------- editor handles
-const HANDLE = new Style({ image: new CircleStyle({ radius: 7, fill: new Fill({ color: '#ffffff' }), stroke: new Stroke({ color: '#2f8fff', width: 2.5 }) }) });
-const ROTATE = new Style({ image: new CircleStyle({ radius: 8, fill: new Fill({ color: '#2f8fff' }), stroke: new Stroke({ color: '#ffffff', width: 2.5 }) }) });
-const OUTLINE = new Style({ stroke: new Stroke({ color: '#2f8fff', width: 2, lineDash: [8, 6] }), fill: new Fill({ color: 'rgba(47,143,255,0.04)' }) });
+const HANDLE = new Style({ image: new CircleStyle({ radius: 7, fill: new Fill({ color: '#ffffff' }), stroke: new Stroke({ color: '#f9ae15', width: 2.5 }) }) });
+const ROTATE = new Style({ image: new CircleStyle({ radius: 8, fill: new Fill({ color: '#f9ae15' }), stroke: new Stroke({ color: '#ffffff', width: 2.5 }) }) });
+const OUTLINE = new Style({ stroke: new Stroke({ color: '#f9ae15', width: 2, lineDash: [8, 6] }), fill: new Fill({ color: 'rgba(249,174,21,0.04)' }) });
 // Matched points: the spot on the plan (orange ring, moves with the plan), where it really is on
 // the map (cyan dot), and a line between them showing what's left after the fit.
 const LINK = new Style({ stroke: new Stroke({ color: '#fbbf24', width: 2, lineDash: [4, 4] }) });

@@ -11,7 +11,7 @@ import { Button } from "@/client/components/ui/button";
  */
 
 export const Route = createFileRoute("/guide")({
-  head: () => ({ meta: [{ title: "Guide · SiteFlyte" }] }),
+  head: () => ({ meta: [{ title: "Guide · Top Flight Aerial" }] }),
   component: Guide,
 });
 
@@ -77,7 +77,7 @@ function Guide() {
           </Button>
         </div>
         <p className="text-sm text-muted-foreground">
-          How to run your sites in SiteFlyte: set up
+          How to run your sites in the portal: set up
           a site, upload flights from your photogrammetry software, add photos, videos and plans,
           and give your clients a link. Everything happens in your web browser;
           there is nothing to install.
@@ -377,7 +377,7 @@ function Guide() {
             Engineers often draw in their own coordinates, so a drawing can
             land far from the site. Under <UI>Project coordinates</UI>, load
             the surveyor's control points (their CSV) and your shots of the
-            same points (your CSV, in the site's state plane). SiteFlyte pairs
+            same points (your CSV, in the site's state plane). The portal pairs
             them by name, shows how far off each one is in feet, and says in
             plain words whether the surveyor works in state plane, a modified
             state plane or a local grid. Click <UI>Use for this site</UI>, and
@@ -393,7 +393,7 @@ function Guide() {
             click <UI>Looks right</UI>.
           </p>
           <Note>
-            Have a DWG? SiteFlyte reads DXF only. If you have CAD software
+            Have a DWG? The portal reads DXF only. If you have CAD software
             (BricsCAD, AutoCAD or whatever you use), open the DWG and Save As
             DXF. Without CAD software, a free online converter such as
             CloudConvert (cloudconvert.com) does it in your browser. It uploads

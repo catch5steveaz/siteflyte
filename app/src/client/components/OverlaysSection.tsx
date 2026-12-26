@@ -39,7 +39,7 @@ const MAX_BYTES = 95 * 1024 * 1024;
 const NO_SYSTEM_MESSAGE =
   "This site has no coordinate system on record, so its data cannot be placed on the map. It is set when a flight is converted.";
 const DWG_MESSAGE =
-  "SiteFlyte reads DXF, not DWG. If you have CAD software (BricsCAD, AutoCAD or similar), open the drawing and Save As DXF. If not, a free online converter such as CloudConvert (cloudconvert.com) turns a DWG into a DXF in your browser; it uploads the file to their service to do it. Then upload the DXF here.";
+  "The portal reads DXF, not DWG. If you have CAD software (BricsCAD, AutoCAD or similar), open the drawing and Save As DXF. If not, a free online converter such as CloudConvert (cloudconvert.com) turns a DWG into a DXF in your browser; it uploads the file to their service to do it. Then upload the DXF here.";
 const isDxfFile = (f: File) => /\.dxf$/i.test(f.name);
 const isDwgFile = (f: File) => /\.dwg$/i.test(f.name);
 
@@ -245,7 +245,7 @@ export function OverlaysSection({ code, closed = false, crs = null }: { code: st
         : {
             placement: null,
             checkNeeded: false,
-            message: "SiteFlyte can't tell where this site is yet, so line the drawing up on the map after the upload.",
+            message: "The portal can't tell where this site is yet, so line the drawing up on the map after the upload.",
           };
       setDxf({
         file,

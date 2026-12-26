@@ -11,7 +11,7 @@ const MAX_BYTES = 512 * 1024;
 const ACCEPT = "image/svg+xml,.svg,image/png,image/jpeg,image/webp";
 
 /**
- * The site's client logo (for example the GC's), shown in the map's header beside SiteFlyte.
+ * The site's client logo (for example the GC's), shown in the map's header beside your own.
  * The preview sits on the viewer's header color, so a logo made for light backgrounds shows
  * here as it will there.
  */
@@ -62,7 +62,7 @@ export function ClientLogoSection({ code, closed = false }: { code: string; clos
   async function remove() {
     const yes = await ask({
       title: "Remove the client logo?",
-      description: "The map goes back to SiteFlyte only.",
+      description: "The map goes back to the Top Flight Aerial logo only.",
       confirmLabel: "Remove",
       destructive: true,
     });

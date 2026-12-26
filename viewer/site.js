@@ -136,12 +136,12 @@ function sourceLink(site) {
   a.target = '_blank';
   a.rel = 'noopener noreferrer';
   a.textContent = 'Source code';
-  a.title = 'SiteFlyte is open-source software (AGPL-3.0)';
+  a.title = 'Based on SiteFlyte, open-source software (AGPL-3.0)';
   bar.append(a);
 }
 
 // Portal header: the site's client logo (if it has one) ahead of everything, for everyone, share
-// links included. "SiteFlyte" goes home for signed-in users (not on share links), and the site's
+// links included. The brand goes home for signed-in users (not on share links), and the site's
 // managers get a Manage link (site.json says `manage: true` only for them).
 export function decorateHeader(site) {
   sourceLink(site);
@@ -161,8 +161,9 @@ export function decorateHeader(site) {
   if (!DATA_BASE.startsWith('/data/')) return;
   const home = document.createElement('a');
   home.href = '/';
-  home.textContent = brand.textContent;
-  home.style.cssText = 'color:inherit;font-weight:600;text-decoration:none';
+  home.className = 'brand';
+  home.setAttribute('aria-label', 'Your sites');
+  home.append(...brand.childNodes);
   brand.replaceWith(home);
   if (site.manage) {
     const m = document.createElement('a');

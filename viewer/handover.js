@@ -95,6 +95,7 @@ export function handoverSheetHtml(site, flight, { portalUrl } = {}) {
   return `
 <article class="ho-sheet">
   <header class="ho-head">
+    <img class="ho-logo" src="/brand-logo.png" alt="" />
     <div class="ho-brand">${esc(orgName(site))}</div>
     <h1>Deliverable handover</h1>
   </header>
@@ -133,19 +134,21 @@ export function handoverSheetHtml(site, flight, { portalUrl } = {}) {
 export const HANDOVER_CSS = `
 @page { size: Letter; margin: 0.6in; }
 .ho-sheet { max-width: 7.3in; margin: 0 auto; color: #1a1f29; background: #fff; font: 10.5pt/1.45 Barlow, "Segoe UI", Arial, sans-serif; }
-.ho-sheet a { color: #1E5BD8; }
-.ho-head { border-bottom: 3px solid #0B1F3A; padding-bottom: 6px; margin-bottom: 10px; }
-.ho-brand { font: 600 10pt "Barlow Condensed", "Segoe UI", Arial, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #C62828; }
-.ho-sheet h1 { margin: 2px 0 0; font: 700 20pt "Barlow Condensed", "Segoe UI", Arial, sans-serif; color: #0B1F3A; }
-.ho-sheet h2 { margin: 14px 0 4px; font: 700 11.5pt "Barlow Condensed", "Segoe UI", Arial, sans-serif; text-transform: uppercase; letter-spacing: .04em; color: #0B1F3A; }
+.ho-sheet a { color: #14407A; }
+.ho-head { border-bottom: 3px solid #011A36; padding-bottom: 6px; margin-bottom: 10px; }
+.ho-head { display: flow-root; }
+.ho-logo { float: right; height: 0.85in; width: auto; }
+.ho-brand { font: 600 10pt "Barlow Condensed", "Segoe UI", Arial, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #C4120E; }
+.ho-sheet h1 { margin: 2px 0 0; font: 700 20pt "Barlow Condensed", "Segoe UI", Arial, sans-serif; color: #011A36; }
+.ho-sheet h2 { margin: 14px 0 4px; font: 700 11.5pt "Barlow Condensed", "Segoe UI", Arial, sans-serif; text-transform: uppercase; letter-spacing: .04em; color: #011A36; }
 .ho-sheet p { margin: 0 0 6px; }
 .ho-sheet ul { margin: 0 0 6px; padding-left: 18px; }
 .ho-sheet table { border-collapse: collapse; width: 100%; }
 .ho-facts th { text-align: left; width: 1.1in; color: #4a5260; font-weight: 600; padding: 2px 0; vertical-align: top; }
 .ho-facts td { padding: 2px 0; }
 .ho-files th, .ho-files td { border: 1px solid #cfd5dd; padding: 4px 6px; text-align: left; vertical-align: top; }
-.ho-files thead th { background: #E3DDDC; color: #0B1F3A; }
-.ho-disclaimer { font-size: 9.5pt; color: #4a5260; border-left: 3px solid #C62828; padding-left: 8px; }
+.ho-files thead th { background: #E3DDDC; color: #011A36; }
+.ho-disclaimer { font-size: 9.5pt; color: #4a5260; border-left: 3px solid #C4120E; padding-left: 8px; }
 .ho-foot { margin-top: 16px; padding-top: 6px; border-top: 1px solid #cfd5dd; font-size: 9.5pt; color: #4a5260; }
 `;
 

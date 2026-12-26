@@ -20,11 +20,11 @@ export type MapSite = {
   } | null;
 };
 
-// SiteFlyte blue and signal red (the logo's colors).
+// Navy and red (the logo's colors).
 const PIN = {
   color: "#ffffff",
   weight: 2,
-  fillColor: "#1E5BD8",
+  fillColor: "#14407A",
   fillOpacity: 1,
   radius: 8,
 };

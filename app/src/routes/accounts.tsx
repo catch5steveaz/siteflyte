@@ -32,7 +32,7 @@ import {
 export const Route = createFileRoute("/accounts")({
   // Staff get `allowed: false` from the server and see a plain note.
   loader: () => getAccounts(),
-  head: () => ({ meta: [{ title: "Accounts · SiteFlyte" }] }),
+  head: () => ({ meta: [{ title: "Accounts · Top Flight Aerial" }] }),
   component: AccountsPage,
 });
 

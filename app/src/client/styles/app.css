@@ -76,7 +76,7 @@
   --card-foreground: oklch(20% 0 0);
   --popover: oklch(100% 0 0);
   --popover-foreground: oklch(20% 0 0);
-  --primary: #1e5bd8; /* brand blue */
+  --primary: #14407a; /* brand navy */
   --primary-foreground: oklch(100% 0 0);
   --secondary: oklch(97% 0 0);
   --secondary-foreground: oklch(20% 0 0);
@@ -93,7 +93,7 @@
   --info-foreground: oklch(100% 0 0);
   --border: oklch(92% 0 0);
   --input: oklch(82% 0 0);
-  --ring: #1e5bd8;
+  --ring: #14407a;
   --chart-1: oklch(57.5% 0.163 255.5);
   --chart-2: oklch(67.1% 0.175 40.6);
   --chart-3: oklch(66.9% 0.141 162.1);
@@ -101,12 +101,12 @@
   --chart-5: oklch(71.6% 0.141 357.4);
   --sidebar: oklch(91% 0 0);
   --sidebar-foreground: oklch(20% 0 0);
-  --sidebar-primary: #1e5bd8;
+  --sidebar-primary: #14407a;
   --sidebar-primary-foreground: oklch(100% 0 0);
   --sidebar-accent: oklch(20% 0 0 / 8%);
   --sidebar-accent-foreground: oklch(20% 0 0);
   --sidebar-border: oklch(86% 0 0);
-  --sidebar-ring: #1e5bd8;
+  --sidebar-ring: #14407a;
 }
 
 [data-theme="dark"] {
@@ -117,8 +117,8 @@
   --card-foreground: oklch(92% 0 0);
   --popover: oklch(25% 0 0);
   --popover-foreground: oklch(92% 0 0);
-  --primary: #4f82ea; /* brand blue, lighter for dark */
-  --primary-foreground: oklch(100% 0 0);
+  --primary: #f9ae15; /* brand gold */
+  --primary-foreground: #14171c;
   --secondary: oklch(28% 0 0);
   --secondary-foreground: oklch(92% 0 0);
   --muted: oklch(18% 0 0);
@@ -134,7 +134,7 @@
   --info-foreground: oklch(100% 0 0);
   --border: oklch(30% 0 0);
   --input: oklch(40% 0 0);
-  --ring: #4f82ea;
+  --ring: #f9ae15;
   --chart-1: oklch(62.2% 0.161 255.1);
   --chart-2: oklch(62.2% 0.173 40.1);
   --chart-3: oklch(62.1% 0.128 163.1);
@@ -142,12 +142,12 @@
   --chart-5: oklch(62.2% 0.171 0.8);
   --sidebar: oklch(24% 0 0);
   --sidebar-foreground: oklch(92% 0 0);
-  --sidebar-primary: #4f82ea;
-  --sidebar-primary-foreground: oklch(100% 0 0);
+  --sidebar-primary: #f9ae15;
+  --sidebar-primary-foreground: #14171c;
   --sidebar-accent: oklch(100% 0 0 / 8%);
   --sidebar-accent-foreground: oklch(92% 0 0);
   --sidebar-border: oklch(31% 0 0);
-  --sidebar-ring: #4f82ea;
+  --sidebar-ring: #f9ae15;
 }
 
 html,
@@ -262,7 +262,7 @@ select:not([data-slot]) {
   cursor: pointer;
 }
 .sites-map-row:focus-visible {
-  outline: 2px solid var(--ring, #1e5bd8);
+  outline: 2px solid var(--ring, #14407a);
   outline-offset: -2px;
 }
 .sites-map-name {
