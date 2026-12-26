@@ -349,8 +349,10 @@ export const overlays = sqliteTable(
     // (gzipped JSON, drawing coordinates), and `transform` holding its placement: JSON
     // { a, b, tx, ty, source, coordsId? }, a similarity from drawing coordinates to the site's
     // coordinate system (src/client/lib/dxf/types.ts).
+    // "kml" (a Google Earth KML or KMZ) is stored the same way, in longitude and latitude, with
+    // `transform` always { source: "lonlat" }.
     kind: text("kind").notNull().default("image"),
-    // DXF only: JSON { bbox, layers: [{ name, color, on, count }], notes }, for the plan list.
+    // DXF and KML: JSON { bbox, layers: [{ name, color, on, count }], notes }, for the plan list.
     drawing: text("drawing"),
     // DXF only: placed by eye or by weak project coordinates, so an admin must look at it on
     // the map before anyone else sees it.

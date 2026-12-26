@@ -260,4 +260,18 @@ setupNavHelp(document.querySelector('.panel'), true);
 // Measuring: picks on the point cloud. Saved markups are the same ones the 2D map shows.
 const measure = setupMeasure3d({ instance, site, siteDef, view, sets, flightFile, dataBase: DATA_BASE, $ });
 
+// KML and KMZ files over the surface; their code loads only when the site has one.
+if (site.markups !== 'none') {
+  fetch(`${DATA_BASE}/overlays`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then(async (body) => {
+    const files = (body?.overlays ?? []).filter((o) => o.kind === 'kml' && o.ready !== false && o.drawing);
+    if (!files.length) return;
+    const { setupKml3d } = await import('./kml3d.js');
+    const heightAt = (x, y) => {
+      const found = sets.filter((s) => s.terrain).flatMap((s) => s.terrain.map.getElevation({ coordinates: new Coordinates(crs, x, y) }).samples.sort((a, b) => a.resolution - b.resolution).slice(0, 1).map((h) => h.elevation));
+      return found.length ? Math.max(...found) : null;
+    };
+    await setupKml3d({ instance, sets, siteDef, dataBase: DATA_BASE, files, list: $('plan-list'), section: $('plans'), heightAt });
+  }).catch((e) => console.error('KML files', e));
+}
+
 window.__g = { instance, sets, planes, swipe, view, measure };

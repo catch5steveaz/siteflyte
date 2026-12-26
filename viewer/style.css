@@ -179,6 +179,25 @@ body.details-open .details-handle { margin-right:min(300px, 85vw); }
 .plan-pairs .fit { color:var(--muted); }
 .plan-pairs .warn { flex-basis:100%; color:#fbbf24; }
 /* DXF plans: CAD layer boxes and the check-this-placement note. */
+/* Opacity of markers, lines and measurements, under their switch. */
+.fades { padding:0 0 4px 22px; font-size:12px; }
+.fades summary { cursor:pointer; color:var(--muted); }
+.panel .fade-row { display:flex; align-items:center; gap:6px; padding:3px 0; }
+.fade-row span:first-child { width:86px; }
+.fade-row input { flex:1; min-width:0; accent-color:var(--accent); }
+/* KML and KMZ: the import button, what a clicked shape says, and pins in 3D. */
+.kml-import { padding:4px 0 8px; }
+.kml-import .plan-adjust { padding:5px 10px; }
+.kml-import .hint { padding:0; white-space:pre-line; overflow-wrap:anywhere; }
+.plan-row label { overflow-wrap:anywhere; }
+.kml-card { grid-area:map; align-self:end; justify-self:center; z-index:6; position:relative; width:min(340px, calc(100vw - 40px)); max-height:40%; overflow:auto; margin-bottom:72px; padding:10px 40px 10px 12px; background:var(--panel); border:1px solid var(--line); border-radius:8px; box-shadow:0 4px 16px rgba(0,0,0,.4); font-size:13px; }
+.kml-card[hidden] { display:none; }
+.kml-card strong, .kml-card span { display:block; overflow-wrap:anywhere; }
+.kml-card span { color:var(--muted); font-size:12px; }
+.kml-card p { margin:6px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; }
+.kml-card .d-close { position:absolute; top:4px; right:4px; }
+.kml-tag { position:absolute; left:0; top:0; padding:2px 6px 12px; color:#fff; font:600 12px system-ui; white-space:nowrap; text-shadow:0 0 3px #000, 0 0 3px #000, 0 0 2px #000; }
+.kml-tag::after { content:""; position:absolute; left:50%; bottom:-5px; width:10px; height:10px; margin-left:-7px; border:2px solid #fff; border-radius:50%; background:var(--pin); }
 .plan-layers { padding:2px 0 0 22px; font-size:12px; }
 .plan-layers summary { cursor:pointer; color:var(--muted); }
 .plan-layers label { display:flex; align-items:center; gap:4px; padding:1px 0; }
@@ -212,7 +231,7 @@ body.details-open .profile { margin-right:calc(min(300px, 85vw) + 8px); }
 
 /* Public share links (site.json markups: "none"): the map alone, no measuring or markups. */
 body.no-measure #measure-title, body.no-measure .tools:not(#pt-detail), body.no-measure #vol-opts, body.no-measure #measure-hint,
-body.no-measure #markups-label, body.no-measure #measure-list, body.no-measure #result, body.no-measure #details, body.no-measure #details-handle { display:none !important; }
+body.no-measure #markups-label, body.no-measure #markup-fades, body.no-measure #measure-list, body.no-measure #result, body.no-measure #details, body.no-measure #details-handle { display:none !important; }
 
 /* A flight replaced while the page is open (site.js watchFlightUpdates): one banner, not blocking. */
 .flight-updated { position:fixed; top:56px; left:50%; transform:translateX(-50%); z-index:50; display:flex; gap:12px; align-items:center; padding:8px 12px; background:var(--panel); color:var(--text); border:1px solid #ffcc00; border-radius:8px; box-shadow:0 4px 16px rgba(0,0,0,.4); font-size:13px; }

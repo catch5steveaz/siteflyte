@@ -20,7 +20,7 @@ import Attribution from 'ol/control/Attribution.js';
 import { Icon, Style, Stroke, Fill, Text, Circle as CircleStyle } from 'ol/style.js';
 import proj4 from 'proj4';
 import { register } from 'ol/proj/proj4.js';
-import { transform } from 'ol/proj.js';
+import { transform, transformExtent } from 'ol/proj.js';
 import { computeVolume, computeChange, sampleHeights } from './volume.js';
 import { fmt, planarLength, planarArea, distanceText, areaText, vertexZFt, pointText } from './measure.js';
 import { createMeasureRunner } from './measurerun.js';
@@ -36,7 +36,7 @@ import { NO_FLIGHTS, flightWasUpdated, FLIGHT_UPDATED } from './flightfiles.js';
 import { threeDButton, threeDLink } from './threed.js';
 import { isLineKind, isMark, kindColor, listLabel, mapLabel, markerText, pinSvg } from './marks.js';
 import { setupNav2d, setupNavHelp } from './nav.js';
-import { setupMarkupLayer, HIDDEN_NOTE } from './markuplayer.js';
+import { setupFades, setupMarkupLayer, HIDDEN_NOTE } from './markuplayer.js';
 
 const $ = (id) => document.getElementById(id);
 const status = (msg) => { $('status').textContent = msg; };
@@ -215,6 +215,8 @@ let markupMode = 'local'; // 'edit' | 'view' from the portal; 'local' when there
 const defaultColorOf = (f) => kindColor(f.get('kind'), f.get('saved') || markupMode !== 'view' ? SAVED : SCRATCH);
 const colorOf = (f) => f.get('color') || defaultColorOf(f);
 const opacityOf = (f) => Math.min(100, Math.max(10, Number(f.get('opacity')) || 100)) / 100;
+// The sliders under Layers fade a whole kind at once, names included; the one being looked at stays as it is.
+const fadeOf = (f) => (f === selected ? 1 : fades(f.get('kind')));
 // Dark label text on light colors, white on dark ones.
 const inkOn = (hex) => {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -227,21 +229,21 @@ const halo = new Style({ stroke: new Stroke({ color: '#ffffff', width: 7 }) });
 const markOf = (f) => ({ n: f.get('n'), kind: f.get('kind'), name: f.get('name'), label: f.get('label') });
 // A marker is a pin with its name in a dark tag under the tip.
 const pinStyles = {};
-const tag = (text, offsetY) => new Style({
+const tag = (text, offsetY, a) => new Style({
   zIndex: 5,
-  text: new Text({ text, font: 'bold 13px system-ui, sans-serif', overflow: true, fill: new Fill({ color: '#ffffff' }), backgroundFill: new Fill({ color: 'rgba(20,23,28,.88)' }), padding: [4, 7, 3, 7], offsetY }),
+  text: new Text({ text, font: 'bold 13px system-ui, sans-serif', overflow: true, fill: new Fill({ color: rgba('#ffffff', a) }), backgroundFill: new Fill({ color: `rgba(20,23,28,${0.88 * a})` }), padding: [4, 7, 3, 7], offsetY }),
 });
 function markStyle(f) {
-  const on = f === selected, text = mapLabel(markOf(f));
-  if (f.get('kind') === 'Line') return [...(on ? [halo] : []), lineStyle(colorOf(f), opacityOf(f)), ...(text ? [tag(text, 0)] : [])];
+  const on = f === selected, text = mapLabel(markOf(f)), a = fadeOf(f);
+  if (f.get('kind') === 'Line') return [...(on ? [halo] : []), lineStyle(colorOf(f), opacityOf(f) * a), ...(text ? [tag(text, 0, a)] : [])];
   const key = `${colorOf(f)}|${on}`;
   pinStyles[key] ??= pinSvg(colorOf(f), on);
-  return [new Style({ zIndex: on ? 7 : 6, image: new Icon({ src: pinStyles[key], anchor: [0.5, 39 / 40], opacity: opacityOf(f) }) }), tag(text, 16)];
+  return [new Style({ zIndex: on ? 7 : 6, image: new Icon({ src: pinStyles[key], anchor: [0.5, 39 / 40], opacity: opacityOf(f) * a }) }), tag(text, 16, a)];
 }
-const finishedStyle = (f) => isMark(f.get('kind')) ? markStyle(f) : [...(f === selected ? [halo] : []), lineStyle(colorOf(f), opacityOf(f)), new Style({
+const finishedStyle = (f) => isMark(f.get('kind')) ? markStyle(f) : [...(f === selected ? [halo] : []), lineStyle(colorOf(f), opacityOf(f) * fadeOf(f)), new Style({
   text: new Text({
     text: `${f.get('n')}  ${f.get('name') ? `${f.get('name')} · ` : ''}${f.get('label')}`, font: 'bold 13px system-ui, sans-serif', overflow: true,
-    fill: new Fill({ color: inkOn(colorOf(f)) }), backgroundFill: new Fill({ color: colorOf(f) }), padding: [2, 5, 1, 5],
+    fill: new Fill({ color: rgba(inkOn(colorOf(f)), fadeOf(f)) }), backgroundFill: new Fill({ color: rgba(colorOf(f), fadeOf(f)) }), padding: [2, 5, 1, 5],
     offsetY: f.getGeometry().getType() === 'LineString' ? -14 : 0,
   }),
 })];
@@ -257,6 +259,7 @@ const markupLayer = setupMarkupLayer({
     measures.changed();
   },
 });
+const fades = setupFades({ dataBase: DATA_BASE, host: $('markup-fades'), changed: () => measures.changed() });
 
 const map = new Map({
   target: 'map',
@@ -282,7 +285,8 @@ const panos = setupPanoramas({
 $('vid-close').onclick = () => panos.closeVideo();
 
 // Plan overlays: under the markups, on every date; admins place them here.
-const plans = setupOverlays({ map, dataBase: DATA_BASE, list: $('plan-list'), section: $('plans'), below: measures, crs, off: site.markups === 'none' });
+const plans = setupOverlays({ map, dataBase: DATA_BASE, list: $('plan-list'), section: $('plans'), below: measures, crs, off: site.markups === 'none',
+  siteBox: async () => { const v = await ortho.getSource().getView(); return transformExtent(v.extent, v.projection, 'EPSG:4326'); } });
 // ?coords=1 (staff): the site's project coordinates, the surveyor's points against the shots.
 if (new URLSearchParams(location.search).get('coords') === '1' && site.markups !== 'none') {
   showProjectPoints(map, DATA_BASE, crs.key, crs.hToFt).then((note) => { if (note) status(note); });
@@ -959,6 +963,7 @@ map.on('singleclick', (e) => {
   if (e.originalEvent.altKey && selected) return; // Alt+click removes a corner of the selected markup (Modify)
   const f = markupAt(e.pixel);
   if (f === selected && f) return;
+  plans.showShape(f ? null : plans.shapeAt(e.pixel)); // a KML's pin, line or area, under the markups
   if (f) openDetails(f);
   else if (selected) closeDetails();
 });
@@ -966,7 +971,7 @@ map.on('pointermove', (e) => {
   if (draw || e.dragging) return;
   if (tool === 'Point') { map.getTargetElement().style.cursor = 'crosshair'; return; }
   const onPin = panos.hover(e.pixel);
-  map.getTargetElement().style.cursor = onPin || markupAt(e.pixel) ? 'pointer' : '';
+  map.getTargetElement().style.cursor = onPin || markupAt(e.pixel) || plans.shapeAt(e.pixel) ? 'pointer' : '';
 });
 
 // Scratch measurements (not saved to the portal) persist in this browser, per site.

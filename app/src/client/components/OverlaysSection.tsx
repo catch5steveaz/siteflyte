@@ -20,6 +20,8 @@ import { useConfirm } from "@/client/components/useConfirm";
 import { choosePlacement, dropOffLayers, siteBoxInSiteCoords } from "@/client/lib/dxf/place";
 import type { DrawingMeta, Linework, Placement } from "@/client/lib/dxf/types";
 import type { ProjectCoords } from "@/server/projectCoords";
+// The map's own reader, so a file gives the same shapes wherever it is imported.
+import { isMapFile, milesApart, readMapFile, uploadMapFile } from "../../../../viewer/kml.js";
 
 /*
  * Manage page: plan overlays. Pick a plan as a PDF (a multi-page set asks which sheet), PNG or
@@ -33,6 +35,9 @@ import type { ProjectCoords } from "@/server/projectCoords";
  * into linework per CAD layer, then placed with the site's project coordinates, as they are
  * (already in the site's system), or not yet (lined up by eye on the map):
  * src/client/lib/dxf/place.ts. DWG files get a note on converting them to DXF.
+ *
+ * KML and KMZ files (Google Earth) are read by viewer/kml.js, the same as when one is imported on
+ * the map, and show as soon as they are uploaded.
  */
 
 const MAX_BYTES = 95 * 1024 * 1024;
@@ -88,7 +93,7 @@ type PdfPick = { file: File; doc: PdfDoc; page: number; thumb: string | null };
 
 type Overlay = {
   id: string;
-  kind?: "image" | "dxf";
+  kind?: "image" | "dxf" | "kml";
   name: string;
   width: number;
   height: number;
@@ -137,6 +142,7 @@ export function OverlaysSection({ code, closed = false, crs = null }: { code: st
     if (input.current) input.current.value = "";
     if (isDwgFile(file)) return setDwg(true);
     if (isDxfFile(file)) return dxfPicked(file);
+    if (isMapFile(file.name)) return mapFilePicked(file);
     if (!isPdf(file)) return upload(file);
     try {
       if (file.size > 95 * 1024 * 1024) throw new Error(`${file.name} is over 95 MB.`);
@@ -223,6 +229,32 @@ export function OverlaysSection({ code, closed = false, crs = null }: { code: st
       setBusy(null);
     }
     if (input.current) input.current.value = "";
+  }
+
+  // ---------- KML and KMZ files
+  async function mapFilePicked(file: File) {
+    try {
+      if (file.size > MAX_BYTES) throw new Error(`${file.name} is over 95 MB.`);
+      setBusy(`${file.name}: reading…`);
+      const read = await readMapFile(file);
+      const b = crs?.bounds;
+      const miles = b ? milesApart([b[0][1], b[0][0], b[1][1], b[1][0]], read.meta.bbox) : 0;
+      if (miles > 5) {
+        const yes = await ask({
+          title: "This file is somewhere else",
+          description: `${file.name} is about ${Math.round(miles).toLocaleString("en-US")} miles from this site.`,
+          confirmLabel: "Add it anyway",
+        });
+        if (!yes) return setBusy(null);
+      }
+      await uploadMapFile(base, file, read, (step) => setBusy(`${file.name}: ${step}`));
+      const n = read.meta.layers.reduce((t, l) => t + l.count, 0);
+      setNotice([`${file.name}: ${n.toLocaleString("en-US")} ${n === 1 ? "item" : "items"} added to the map.`, ...read.meta.notes].join(" "));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "This file couldn't be read.");
+    }
+    await load();
+    setBusy(null);
   }
 
   // ---------- DXF drawings
@@ -356,7 +388,7 @@ export function OverlaysSection({ code, closed = false, crs = null }: { code: st
         the plan as a PDF (pick the sheet from a set), PNG or JPG; a white background is made
         clear. After the upload, line it up on the map by matching points or by dragging. A design
         drawing as a DXF is drawn as sharp lines, placed with the site's project coordinates (below)
-        when it has them.
+        when it has them. A KML or KMZ from Google Earth goes straight onto the map.
         {closed && " This site is closed, so no plan can be added, placed, renamed or deleted until an owner reopens it."}
       </Text>
       {error && <p className="text-destructive">{error}</p>}
@@ -380,7 +412,9 @@ export function OverlaysSection({ code, closed = false, crs = null }: { code: st
                 }}
               />
               <p className="text-xs text-muted-foreground">
-                {o.kind === "dxf"
+                {o.kind === "kml"
+                  ? `KML / KMZ · ${o.ready ? "On the map" : "Upload didn't finish"} · ${(o.drawing?.layers ?? []).reduce((t, l) => t + l.count, 0).toLocaleString("en-US")} items`
+                  : o.kind === "dxf"
                   ? `DXF · ${
                       !o.ready
                         ? "Upload didn't finish"
@@ -395,7 +429,7 @@ export function OverlaysSection({ code, closed = false, crs = null }: { code: st
                     : imagePlacement(o.transform)
                       ? `Placed · ${(1 / (imagePlacement(o.transform)!.mpp * 3.28084)).toFixed(1)} px per ft · rotated ${imagePlacement(o.transform)!.rotation.toFixed(1)}°`
                       : "Not placed yet: clients don't see it"}
-                {o.kind !== "dxf" && ` · ${o.width} × ${o.height} px`}
+                {o.kind !== "dxf" && o.kind !== "kml" && ` · ${o.width} × ${o.height} px`}
               </p>
             </div>
             {o.ready && !closed && (
@@ -406,7 +440,9 @@ export function OverlaysSection({ code, closed = false, crs = null }: { code: st
                 className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
               >
                 <MapIcon className="size-4" />{" "}
-                {o.kind === "dxf"
+                {o.kind === "kml"
+                  ? "See on map"
+                  : o.kind === "dxf"
                   ? !o.transform
                     ? "Line it up"
                     : o.checkNeeded
@@ -438,7 +474,7 @@ export function OverlaysSection({ code, closed = false, crs = null }: { code: st
       <input
         ref={input}
         type="file"
-        accept="application/pdf,.pdf,image/png,image/jpeg,.dxf,.dwg"
+        accept="application/pdf,.pdf,image/png,image/jpeg,.dxf,.dwg,.kml,.kmz"
         hidden
         onChange={(e) => e.target.files?.[0] && void picked(e.target.files[0])}
       />
@@ -553,7 +589,7 @@ export function OverlaysSection({ code, closed = false, crs = null }: { code: st
       )}
       <div className="flex flex-wrap items-center gap-3">
         <Button size="sm" disabled={!!busy} onClick={() => input.current?.click()}>
-          <Upload /> Add a plan
+          <Upload /> Add a plan or KML
         </Button>
         <label className="flex items-center gap-1.5 text-sm" title="PDF sheets are drawn at 150 dpi instead of 300: lighter for a phone, a tablet or a very large sheet.">
           <input

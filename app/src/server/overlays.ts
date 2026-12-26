@@ -8,24 +8,29 @@ import { abortUpload, handlePieces, isWholePut, packRules } from "./uploadPieces
 
 /*
  * A site's plan overlays, laid over the map. They belong to the site, not a flight, so they show
- * on every date. Two kinds:
+ * on every date. Three kinds:
  *   image  a PDF, PNG or JPG sheet, cut into an image pyramid, scaled and rotated to fit.
  *   dxf    CAD linework (WET-75): lines, points and labels per layer, in the drawing's own
  *          coordinates, gzipped JSON; its placement is a similarity onto the site's coordinate
  *          system (src/client/lib/dxf/types.ts), from the site's project coordinates
  *          (projectCoords.ts), from the drawing being in the site's system already, or by eye.
+ *   kml    a Google Earth file (KML or KMZ): pins, lines and areas per folder, gzipped JSON made in
+ *          the browser (viewer/kml.js). It is in longitude and latitude, so it needs no placing and
+ *          shows as soon as it is ready.
  *
  *   GET    <base>/overlays                              everyone: placed, ready plans (admins see all);
  *                                                       a DXF plan waiting for an admin's check is admins' only
  *   GET    <base>/overlays/<id>/tiles/<z>_<c>_<r>       image: one tile of the pyramid, read out of tiles.bin
- *   GET    <base>/overlays/<id>/linework                dxf: the linework, gzipped JSON
+ *   GET    <base>/overlays/<id>/linework                dxf, kml: the linework, gzipped JSON
  *   GET    <base>/overlays/<id>/original                admins: the file as uploaded
  *   POST   /data/<code>/overlays                        admins: { name, width, height, tiles } → { id }
  *                                                       or { kind: "dxf", name, drawing, transform, checkNeeded }
+ *                                                       or { kind: "kml", name, drawing }
  *   PUT    /data/<code>/overlays/<id>/tiles.bin         admins, image: every tile, back to back
  *          or in 8 MB pieces: POST ?uploads, PUT ?uploadId=…&part=n, POST ?uploadId=… (uploadPieces.ts)
- *   PUT    /data/<code>/overlays/<id>/linework          admins, dxf: the linework (application/gzip)
- *   PUT    /data/<code>/overlays/<id>/original          admins: the PDF, PNG or JPG (image), or the DXF (dxf)
+ *   PUT    /data/<code>/overlays/<id>/linework          admins, dxf, kml: the linework (application/gzip)
+ *   PUT    /data/<code>/overlays/<id>/original          admins: the PDF, PNG or JPG (image), the DXF (dxf),
+ *                                                       or the KML or KMZ (kml)
  *   POST   /data/<code>/overlays/<id>/ready             admins: once both files are there
  *   PATCH  /data/<code>/overlays/<id>                   admins: { name?, transform?, opacity? }, and for a
  *                                                       DXF plan checkNeeded: false once it was looked at
@@ -74,17 +79,34 @@ export type Transform = {
   rotation: number; // degrees, clockwise
 };
 
-/** The original as uploaded: a PDF plan set, a PNG/JPG sheet or a DXF. File extension, or null if not allowed. */
-export function originalExt(contentType: string): "pdf" | "png" | "jpg" | "dxf" | null {
+const ORIGINALS = {
+  "application/pdf": "pdf",
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "application/dxf": "dxf",
+  "application/vnd.google-earth.kml+xml": "kml",
+  "application/vnd.google-earth.kmz": "kmz",
+} as const;
+type OriginalExt = (typeof ORIGINALS)[keyof typeof ORIGINALS];
+/** The original as uploaded: a PDF plan set, a PNG/JPG sheet, a DXF, a KML or a KMZ. File extension, or null if not allowed. */
+export function originalExt(contentType: string): OriginalExt | null {
   const t = contentType.split(";")[0].trim().toLowerCase();
-  return ({ "application/pdf": "pdf", "image/png": "png", "image/jpeg": "jpg", "application/dxf": "dxf" } as const)[t] ?? null;
+  return (ORIGINALS as Record<string, OriginalExt>)[t] ?? null;
 }
 
-type Kind = "image" | "dxf";
+type Kind = "image" | "dxf" | "kml";
+const kindOf = (row: { kind: string }): Kind => (row.kind === "dxf" || row.kind === "kml" ? row.kind : "image");
+/** What each kind's original may be, and how that is said when it isn't. */
+const ALLOWED: Record<Kind, { ext: readonly OriginalExt[]; say: string }> = {
+  image: { ext: ["pdf", "jpg", "png"], say: "Expected a PDF, PNG or JPG" },
+  dxf: { ext: ["dxf"], say: "Expected a DXF" },
+  kml: { ext: ["kml", "kmz"], say: "Expected a KML or KMZ" },
+};
 /** The files a plan of this kind is made of. */
 const FILES: Record<Kind, readonly ("tiles.bin" | "linework" | "original")[]> = {
   image: ["tiles.bin", "original"],
   dxf: ["linework", "original"],
+  kml: ["linework", "original"],
 };
 
 const key = (code: string, id: string, file: "tiles.bin" | "linework" | "original") =>
@@ -105,10 +127,15 @@ const columns = {
   createdAt: schema.overlays.createdAt,
 };
 
+/** A KML's placement: none to make, it is in longitude and latitude already. */
+const LONLAT = { source: "lonlat" } as const;
+
 // The viewer gets the pyramid's shape, not where each tile sits in the pack.
 export function publicRow(
   row: { tiles: string; transform: string | null; kind: string; drawing: string | null } & Record<string, unknown>,
 ) {
+  if (row.kind === "kml")
+    return { ...row, tiles: null, drawing: row.drawing ? (JSON.parse(row.drawing) as DrawingMeta) : null, transform: LONLAT };
   if (row.kind === "dxf")
     return {
       ...row,
@@ -166,7 +193,7 @@ export async function handleOverlays(
     const row = await findRow(db, site, id);
     if (!row || (!access.admin && !shown(row))) return text("Not found", 404);
 
-    if (rest.length === 2 && part === "linework" && row.kind === "dxf") {
+    if (rest.length === 2 && part === "linework" && kindOf(row) !== "image") {
       const obj = await env.files.get(key(site, id, "linework"));
       if (!obj) return text("Not found", 404);
       return new Response(method === "HEAD" ? null : obj.body, {
@@ -179,7 +206,7 @@ export async function handleOverlays(
       });
     }
 
-    if (rest.length === 3 && part === "tiles" && row.kind !== "dxf") {
+    if (rest.length === 3 && part === "tiles" && kindOf(row) === "image") {
       const m = TILE.exec(tileName ?? "");
       if (!m) return text("Not found", 404);
       const p = JSON.parse(row.tiles) as Pyramid;
@@ -205,7 +232,7 @@ export async function handleOverlays(
         headers: {
           "content-type": obj.httpMetadata?.contentType ?? "application/octet-stream",
           "content-length": String(obj.size),
-          "content-disposition": `attachment; filename="plan-${id.slice(0, 8)}.${originalExt(obj.httpMetadata?.contentType ?? "") ?? (row.kind === "dxf" ? "dxf" : "png")}"`,
+          "content-disposition": `attachment; filename="plan-${id.slice(0, 8)}.${originalExt(obj.httpMetadata?.contentType ?? "") ?? ALLOWED[kindOf(row)].ext.at(-1)}"`,
         },
       });
     }
@@ -220,9 +247,10 @@ export async function handleOverlays(
   if (method === "POST" && rest.length === 0) {
     const body = await readJson(request, MAX_NEW_DRAWING_BYTES);
     if (body instanceof Response) return body;
-    const isDxf = (body as { kind?: unknown } | null)?.kind === "dxf";
-    if (!isDxf && JSON.stringify(body).length > MAX_JSON_BYTES) return text("Too large", 413);
-    const input = isDxf ? parseNewDrawing(body) : parseNew(body);
+    const asked = (body as { kind?: unknown } | null)?.kind;
+    const isDxf = asked === "dxf";
+    if (!isDxf && asked !== "kml" && JSON.stringify(body).length > MAX_JSON_BYTES) return text("Too large", 413);
+    const input = isDxf ? parseNewDrawing(body) : asked === "kml" ? parseNewMapFile(body) : parseNew(body);
     if (!input) return text("Not a valid plan", 400);
     if (isDxf) {
       const siteRow = await db.query.sites.findFirst({ where: eq(schema.sites.code, site) });
@@ -242,7 +270,7 @@ export async function handleOverlays(
   const row = await findRow(db, site, id);
   if (!row) return text("Not found", 404);
 
-  const kind: Kind = row.kind === "dxf" ? "dxf" : "image";
+  const kind = kindOf(row);
   if (rest.length === 2 && part === "tiles.bin" && !isWholePut(request)) {
     if (kind !== "image") return text("Not found", 404);
     if (row.ready) return text(READY_MESSAGE, 409);
@@ -266,18 +294,14 @@ export async function handleOverlays(
         ? type.startsWith("application/octet-stream")
         : part === "linework"
           ? type.startsWith("application/gzip")
-          : kind === "dxf"
-            ? ext === "dxf"
-            : !!ext && ext !== "dxf";
+          : !!ext && ALLOWED[kind].ext.includes(ext);
     if (!ok)
       return text(
         part === "tiles.bin"
           ? "Expected application/octet-stream"
           : part === "linework"
             ? "Expected application/gzip"
-            : kind === "dxf"
-              ? "Expected a DXF"
-              : "Expected a PDF, PNG or JPG",
+            : ALLOWED[kind].say,
         415,
       );
     const size = Number(request.headers.get("content-length"));
@@ -315,7 +339,7 @@ export async function handleOverlays(
   if (method === "PATCH" && rest.length === 1) {
     const body = await readJson(request, MAX_JSON_BYTES);
     if (body instanceof Response) return body;
-    const fields = kind === "dxf" ? parseDrawingEdit(body) : parseEdit(body);
+    const fields = kind === "dxf" ? parseDrawingEdit(body) : parseEdit(body, kind === "kml");
     if (!fields || Object.keys(fields).length === 0) return text("Nothing to change", 400);
     // A drawing is only marked as looked at while it has a placement.
     if ("checkNeeded" in fields && fields.checkNeeded === false) {
@@ -427,9 +451,11 @@ export function parseNew(body: unknown) {
   return { name, width, height, tiles: JSON.stringify(tiles), opacity: 70 };
 }
 
-function parseEdit(body: unknown) {
+/** `fixed`: it has no placement to change (a KML). */
+function parseEdit(body: unknown, fixed = false) {
   if (!body || typeof body !== "object") return null;
   const b = body as Record<string, unknown>;
+  if (fixed && b.transform !== undefined) return null;
   const out: { name?: string; transform?: string | null; opacity?: number } = {};
   if (b.name !== undefined) {
     const v = str(b.name, 80);
@@ -523,6 +549,28 @@ export function parseNewDrawing(body: unknown) {
     transform,
     checkNeeded: transform !== null && b.checkNeeded === true,
     // Linework reads best solid; each viewer can still turn it down.
+    opacity: 100,
+  };
+}
+
+/** A new KML or KMZ: its name and the list of its folders. It shows where its own coordinates say. */
+export function parseNewMapFile(body: unknown) {
+  if (!body || typeof body !== "object") return null;
+  const b = body as Record<string, unknown>;
+  if (b.kind !== "kml") return null;
+  const name = b.name === undefined ? "" : str(b.name, 80);
+  const drawing = parseDrawingMeta(b.drawing);
+  if (name === null || !drawing) return null;
+  const [west, south, east, north] = drawing.bbox;
+  if (west < -180 || east > 180 || south < -90 || north > 90) return null;
+  return {
+    name,
+    width: 0,
+    height: 0,
+    tiles: "{}",
+    kind: "kml",
+    drawing: JSON.stringify(drawing),
+    transform: JSON.stringify(LONLAT),
     opacity: 100,
   };
 }

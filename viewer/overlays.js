@@ -8,6 +8,8 @@
 // drawinglayer.js and placed by a similarity onto the site's system; admins line one up by
 // matching points (a spot on the drawing, then the same spot on the ortho), and confirm a
 // placement the server marked checkNeeded. Each CAD layer has its own show/hide box.
+// KML and KMZ files (kind 'kml') are pins, lines and areas in longitude and latitude, drawn by
+// kmllayer.js where their own coordinates say: nothing to place. Staff import one right here.
 // The portal serves (src/server/overlays.ts):
 //   <data base>/overlays                          { canEdit, overlays: [{ id, kind, name, width, height, tiles, transform, opacity, drawing, checkNeeded }] }
 //   <data base>/overlays/<id>/linework            a DXF plan's linework (gzipped JSON)
@@ -27,6 +29,9 @@ import { Style, Stroke, Fill, Text, Circle as CircleStyle } from 'ol/style.js';
 import proj4 from 'proj4';
 import { drawingLayer } from './drawinglayer.js';
 import { layerVisibilityKey, provisionalPlacement } from './drawings.js';
+import { mapFileLayer } from './kmllayer.js';
+import { isMapFile, milesApart, readMapFile, uploadMapFile } from './kml.js';
+import { hiddenFolders } from './planprefs.js';
 import { applySimilarity, fitSimilarity, invertSimilarity } from './similarity.js';
 
 const FT_PER_M = 3.28084;
@@ -230,7 +235,8 @@ const matchStyle = (f) => {
   return numbered(f.get('n'), role === 'pp');
 };
 
-export function setupOverlays({ map, dataBase, list, section, below, onEditChange, crs = null, off = false }) {
+/** `siteBox()` resolves to the site's [w, s, e, n] in degrees, to say when a KML is somewhere else. */
+export function setupOverlays({ map, dataBase, list, section, below, onEditChange, crs = null, off = false, siteBox = async () => null }) {
   let overlays = [];
   let canEdit = false;
   const layers = new Map(); // id → layer
@@ -240,6 +246,7 @@ export function setupOverlays({ map, dataBase, list, section, below, onEditChang
   let editing = null; // { o, before }
   let dxfEdit = null; // { o, before, pairs: [{ from, to }], opacity }: lining up a DXF plan
   const isDxf = (o) => o.kind === 'dxf';
+  const isKml = (o) => o.kind === 'kml';
   // Site system ↔ map (EPSG:3857); only DXF plans need it.
   const conv = crs ? proj4(crs.key, 'EPSG:3857') : null;
 
@@ -263,7 +270,7 @@ export function setupOverlays({ map, dataBase, list, section, below, onEditChang
 
   function render() {
     list.replaceChildren();
-    section.hidden = overlays.length === 0;
+    section.hidden = overlays.length === 0 && !canEdit;
     for (const o of overlays) {
       const row = document.createElement('div');
       row.className = 'plan-row';
@@ -281,7 +288,7 @@ export function setupOverlays({ map, dataBase, list, section, below, onEditChang
       pct.className = 'plan-pct';
       pct.textContent = `${slider.value}%`;
       const layer = layers.get(o.id);
-      const placed = () => (isDxf(o) ? !!placements.get(o.id) : !!drafts.get(o.id));
+      const placed = () => (isKml(o) ? true : isDxf(o) ? !!placements.get(o.id) : !!drafts.get(o.id));
       const apply = () => {
         layer.setVisible(box.checked && placed());
         layer.setOpacity(Number(slider.value) / 100);
@@ -293,7 +300,22 @@ export function setupOverlays({ map, dataBase, list, section, below, onEditChang
       const controls = document.createElement('div');
       controls.className = 'plan-controls';
       controls.append(slider, pct);
-      if (canEdit) {
+      if (isKml(o)) {
+        const zoom = document.createElement('button');
+        zoom.className = 'plan-adjust';
+        zoom.textContent = 'Zoom to';
+        zoom.onclick = () => zoomTo(o.id);
+        controls.append(zoom);
+        if (canEdit) {
+          const del = document.createElement('button');
+          del.className = 'plan-adjust';
+          del.textContent = '×';
+          del.title = `Delete ${o.name || 'this file'}`;
+          del.setAttribute('aria-label', del.title);
+          del.onclick = () => removeMapFile(o);
+          controls.append(del);
+        }
+      } else if (canEdit) {
         const btn = document.createElement('button');
         btn.className = 'plan-adjust';
         btn.textContent = o.transform ? 'Adjust' : isDxf(o) ? 'Line it up' : 'Place';
@@ -309,22 +331,104 @@ export function setupOverlays({ map, dataBase, list, section, below, onEditChang
       } else if (isDxf(o) && o.checkNeeded && canEdit) {
         row.append(checkBanner(o));
       }
-      if (isDxf(o)) {
+      if (isDxf(o) || isKml(o)) {
         const layersEl = layerList(o, layer);
         if (layersEl) row.append(layersEl);
       }
       list.append(row);
     }
+    if (canEdit) list.append(importer);
+  }
+
+  // ---------- KML and KMZ
+  // The import button, under the list, for staff.
+  const importer = document.createElement('div');
+  importer.className = 'kml-import';
+  const pick = Object.assign(document.createElement('input'), { type: 'file', accept: '.kml,.kmz,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz', multiple: true, hidden: true });
+  const pickBtn = Object.assign(document.createElement('button'), { className: 'plan-adjust', textContent: 'Import KML / KMZ' });
+  const said = Object.assign(document.createElement('p'), { className: 'hint' });
+  said.setAttribute('role', 'status');
+  importer.append(pick, pickBtn, said);
+  pickBtn.onclick = () => pick.click();
+  pick.onchange = async () => {
+    const files = [...pick.files];
+    pick.value = '';
+    pickBtn.disabled = true;
+    const lines = [];
+    let last = null;
+    for (const file of files) {
+      const tell = (step) => { said.textContent = `${file.name}: ${step}`; };
+      try {
+        if (!isMapFile(file.name)) throw new Error('this is not a KML or KMZ.');
+        if (file.size > 95 * 1024 * 1024) throw new Error('it is over 95 MB.');
+        tell('reading…');
+        const read = await readMapFile(file);
+        const box = await siteBox();
+        const miles = box ? milesApart(box, read.meta.bbox) : 0;
+        if (miles > 5 && !confirm(`${file.name} is about ${Math.round(miles).toLocaleString('en-US')} miles from this site. Import it anyway?`)) { lines.push(`${file.name}: not imported.`); continue; }
+        last = await uploadMapFile(`${dataBase}/overlays`, file, read, tell);
+        const n = read.meta.layers.reduce((t, l) => t + l.count, 0);
+        lines.push(`${file.name}: ${n.toLocaleString('en-US')} ${n === 1 ? 'item' : 'items'} added for everyone who can see this site’s plans.`, ...read.meta.notes);
+      } catch (e) { lines.push(`${file.name}: ${e.message}`); }
+    }
+    await load();
+    said.textContent = lines.join('\n');
+    pickBtn.disabled = false;
+    if (last) zoomTo(last);
+  };
+  function zoomTo(id) {
+    const layer = layers.get(id);
+    if (layer) map.getView().fit(layer.extent(), { padding: [60, 60, 60, 60], maxZoom: 20, duration: 400 });
+  }
+  async function removeMapFile(o) {
+    if (!confirm(`Delete ${o.name || 'this file'} for everyone with access to this site? An owner can restore it for 30 days.`)) return;
+    const res = await fetch(`${dataBase}/overlays/${o.id}`, { method: 'DELETE' });
+    if (!res.ok) { alert(`It wasn't deleted: ${await res.text()}`); return; }
+    card.hidden = true;
+    map.removeLayer(layers.get(o.id));
+    layers.delete(o.id);
+    await load();
+  }
+  // What a clicked pin, line or area says: its name, folder and notes, all as plain text.
+  const card = document.createElement('div');
+  card.className = 'kml-card';
+  card.hidden = true;
+  const cardName = document.createElement('strong');
+  const cardFrom = document.createElement('span');
+  const cardText = document.createElement('p');
+  const cardClose = Object.assign(document.createElement('button'), { className: 'd-close', textContent: '×', title: 'Close' });
+  cardClose.setAttribute('aria-label', 'Close');
+  cardClose.onclick = () => { card.hidden = true; };
+  card.append(cardClose, cardName, cardFrom, cardText);
+  map.getTargetElement().parentElement.append(card);
+  const KIND = { point: 'Pin', line: 'Line', area: 'Area' };
+  function shapeAt(pixel) {
+    const files = new Map(overlays.filter(isKml).map((o) => [layers.get(o.id), o]));
+    if (!files.size) return null;
+    let area = null;
+    // A pin or line first; an area only when nothing finer is under the pointer.
+    const hit = map.forEachFeatureAtPixel(pixel, (f, layer) => {
+      const found = { o: files.get(layer), folder: f.get('layer'), item: f.get('item') };
+      if (found.item.t !== 'area') return found;
+      area ??= found;
+    }, { layerFilter: (l) => files.has(l), hitTolerance: 5 });
+    return hit ?? area;
+  }
+  function showShape(hit) {
+    card.hidden = !hit;
+    if (!hit) return;
+    const { o, folder, item } = hit;
+    cardName.textContent = item.name || KIND[item.t];
+    cardFrom.textContent = (o.drawing.layers.length > 1 ? [o.name, folder] : [o.name]).filter(Boolean).join(' · ');
+    cardText.textContent = item.text;
+    cardText.hidden = !item.text;
   }
 
   // A DXF plan's CAD layers: shown as the drawing came, or as this browser last left them.
   function hiddenOf(o) {
     let set = hiddenLayers.get(o.id);
     if (!set) {
-      set = new Set();
-      for (const l of o.drawing?.layers ?? []) {
-        if (remembered(layerVisibilityKey(o.id, l.name), l.on === false ? '0' : '1') === '0') set.add(l.name);
-      }
+      set = hiddenFolders(o);
       hiddenLayers.set(o.id, set);
     }
     return set;
@@ -337,7 +441,7 @@ export function setupOverlays({ map, dataBase, list, section, below, onEditChang
     const details = document.createElement('details');
     details.className = 'plan-layers';
     const summary = document.createElement('summary');
-    summary.textContent = `Layers (${all.length})`;
+    summary.textContent = `${isKml(o) ? 'Folders' : 'Layers'} (${all.length})`;
     details.append(summary);
     for (const l of all) {
       const lab = document.createElement('label');
@@ -394,9 +498,17 @@ export function setupOverlays({ map, dataBase, list, section, below, onEditChang
       const body = await res.json();
       canEdit = !!body.canEdit;
       // DXF plans need the site's system; without one (the viewer stops earlier) leave them out.
-      overlays = body.overlays.filter((o) => o.ready !== false && (!isDxf(o) || (conv && o.drawing)));
+      overlays = body.overlays.filter((o) => o.ready !== false && (isKml(o) ? !!o.drawing : !isDxf(o) || (conv && o.drawing)));
     } catch { overlays = []; }
     for (const o of overlays) {
+      if (isKml(o)) {
+        if (!layers.has(o.id)) {
+          const layer = mapFileLayer(o, dataBase, hiddenOf(o));
+          layers.set(o.id, layer);
+          insertLayer(layer);
+        }
+        continue;
+      }
       if (isDxf(o)) {
         if (!(dxfEdit && dxfEdit.o.id === o.id)) {
           if (o.transform) placements.set(o.id, o.transform); else placements.delete(o.id);
@@ -418,7 +530,7 @@ export function setupOverlays({ map, dataBase, list, section, below, onEditChang
     render();
     const place = new URLSearchParams(location.search).get('place');
     const target = place && canEdit && !editing && !dxfEdit && overlays.find((o) => o.id === place);
-    if (target) whenSiteInView(() => (isDxf(target) ? startDxfEdit(place) : startEdit(place)));
+    if (target) whenSiteInView(() => (isKml(target) ? zoomTo(place) : isDxf(target) ? startDxfEdit(place) : startEdit(place)));
   }
 
   // The map opens on the whole world and then zooms to the site; a first placement is sized
@@ -987,6 +1099,8 @@ export function setupOverlays({ map, dataBase, list, section, below, onEditChang
   load();
   return {
     reload: load,
+    shapeAt,
+    showShape,
     editing: () => !!editing || !!dxfEdit,
     cancelEdit: () => (dxfEdit ? finishDxfEdit(false) : finishEdit(false)),
     escape,

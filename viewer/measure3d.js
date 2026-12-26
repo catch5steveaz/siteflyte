@@ -15,7 +15,7 @@ import { sampleHeights, profileAlong } from './volume.js';
 import { renderProfile } from './profile.js';
 import { fmt, planarLength, planarArea, distanceText, areaText, vertexZFt, pointText } from './measure.js';
 import { createMeasureRunner } from './measurerun.js';
-import { setupMarkupLayer, HIDDEN_NOTE } from './markuplayer.js';
+import { setupFades, setupMarkupLayer, HIDDEN_NOTE } from './markuplayer.js';
 
 const SAVED = '#ffcc00', SCRATCH = '#4fd1ff', DRAFT = '#ffffff';
 const PALETTE = [
@@ -42,6 +42,9 @@ export function setupMeasure3d({ instance, site, siteDef, view, sets, flightFile
       renderList();
     },
   });
+  // The sliders under Layers fade a whole kind at once; the one being looked at stays as it is.
+  const fades = setupFades({ dataBase, host: $('markup-fades'), changed: () => markups.forEach(paint) });
+  const fadeOf = (m) => (m === selected ? 1 : fades(m.kind));
 
   // ---------- DSM (volumes, and heights for markups drawn in 2D) and the measurement runs, shared with 2D
   const runner = createMeasureRunner({ crs: siteDef, flightFile });
@@ -131,7 +134,7 @@ export function setupMeasure3d({ instance, site, siteDef, view, sets, flightFile
     if (!m.pts.every((p) => Number.isFinite(p[2]))) return; // heights still loading
     const key = ptsKey(m.pts);
     if (m.pathKey !== key) { m.path = null; if (drag) m.pathKey = null; else drapeLine(m, key); } // re-drape once the drag ends, even if it is undone
-    m.obj = makeShape(m.pts, !isLineKind(m.kind), colorOf(m), opacityOf(m), editing(m), m.path);
+    m.obj = makeShape(m.pts, !isLineKind(m.kind), colorOf(m), opacityOf(m) * fadeOf(m), editing(m), m.path);
     instance.add(m.obj);
     // Label at the middle of a line's middle segment, or at the centroid of an area's vertices.
     if (isLineKind(m.kind)) {
@@ -149,6 +152,7 @@ export function setupMeasure3d({ instance, site, siteDef, view, sets, flightFile
     if (m.kind === 'Line' && !m.name) m.anchor = null; // a line without a name has no label
     m.labelEl.style.background = colorOf(m);
     m.labelEl.style.color = inkOn(colorOf(m));
+    m.labelEl.style.opacity = String(fadeOf(m));
     m.labelEl.classList.toggle('selected', m === selected);
     instance.notifyChange();
   }

@@ -419,7 +419,7 @@ function Guide() {
           <H2 n={9}>Plans</H2>
           <ol className={steps}>
             <li>
-              Under <UI>Plan overlays</UI>, click <UI>Add a plan</UI>: a PDF
+              Under <UI>Plan overlays</UI>, click <UI>Add a plan or KML</UI>: a PDF
               (pick the sheet from the set), PNG or JPG. A white background is
               made clear.
             </li>
@@ -434,13 +434,26 @@ function Guide() {
               show/hide switch and an opacity slider. A plan shows on every
               flight date.
             </li>
+            <li>
+              KML and KMZ files from Google Earth: on the 2D map, click{" "}
+              <UI>Import KML / KMZ</UI> under <UI>Plans, KML and KMZ</UI>, or
+              add one here with <UI>Add a plan or KML</UI>. Its pins, lines and areas
+              show at once, in 2D and 3D, with their own opacity slider. Click
+              one on the 2D map to read its notes. Links set to{" "}
+              <UI>Public</UI> don't show plans or KML files.
+            </li>
+            <li>
+              Markers, lines and measurements have opacity sliders too: open{" "}
+              <UI>Opacity of markers and lines</UI> under <UI>Layers</UI>. A
+              slider only changes your own screen.
+            </li>
           </ol>
         </Section>
 
         <section id="dxf" className="space-y-3">
           <H2 n={10}>Design drawings (DXF) and project coordinates</H2>
           <p>
-            Under <UI>Plan overlays</UI>, <UI>Add a plan</UI> also takes a
+            Under <UI>Plan overlays</UI>, <UI>Add a plan or KML</UI> also takes a
             DXF. The drawing is read in your browser and drawn on the map as
             sharp lines, with a show/hide box for each CAD layer. Before the
             upload you can switch off layers you don't need; they start hidden
