@@ -22,6 +22,7 @@ import type { DrawingMeta, Linework, Placement } from "@/client/lib/dxf/types";
 import type { ProjectCoords } from "@/server/projectCoords";
 // The map's own reader, so a file gives the same shapes wherever it is imported.
 import { isMapFile, milesApart, readMapFile, uploadMapFile } from "../../../../viewer/kml.js";
+import { isControl } from "../../../../viewer/control.js";
 
 /*
  * Manage page: plan overlays. Pick a plan as a PDF (a multi-page set asks which sheet), PNG or
@@ -389,6 +390,7 @@ export function OverlaysSection({ code, closed = false, crs = null }: { code: st
         clear. After the upload, line it up on the map by matching points or by dragging. A design
         drawing as a DXF is drawn as sharp lines, placed with the site's project coordinates (below)
         when it has them. A KML or KMZ from Google Earth goes straight onto the map.
+        GCPs and checkpoints are imported on the 2D map, next to the KML button.
         {closed && " This site is closed, so no plan can be added, placed, renamed or deleted until an owner reopens it."}
       </Text>
       {error && <p className="text-destructive">{error}</p>}
@@ -413,7 +415,7 @@ export function OverlaysSection({ code, closed = false, crs = null }: { code: st
               />
               <p className="text-xs text-muted-foreground">
                 {o.kind === "kml"
-                  ? `KML / KMZ · ${o.ready ? "On the map" : "Upload didn't finish"} · ${(o.drawing?.layers ?? []).reduce((t, l) => t + l.count, 0).toLocaleString("en-US")} items`
+                  ? `${o.drawing && isControl({ drawing: o.drawing }) ? "GCPs and checkpoints" : "KML / KMZ"} · ${!o.ready ? "Upload didn't finish" : o.checkNeeded ? "On the map, staff only" : "On the map"} · ${(o.drawing?.layers ?? []).reduce((t, l) => t + l.count, 0).toLocaleString("en-US")} items`
                   : o.kind === "dxf"
                   ? `DXF · ${
                       !o.ready

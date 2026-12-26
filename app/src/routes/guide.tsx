@@ -436,11 +436,20 @@ function Guide() {
             </li>
             <li>
               KML and KMZ files from Google Earth: on the 2D map, click{" "}
-              <UI>Import KML / KMZ</UI> under <UI>Plans, KML and KMZ</UI>, or
+              <UI>Import KML / KMZ</UI> under <UI>Plans, KML and control</UI>, or
               add one here with <UI>Add a plan or KML</UI>. Its pins, lines and areas
               show at once, in 2D and 3D, with their own opacity slider. Click
               one on the 2D map to read its notes. Links set to{" "}
               <UI>Public</UI> don't show plans or KML files.
+            </li>
+            <li>
+              GCPs and checkpoints: next to that button, click{" "}
+              <UI>Import GCPs / checkpoints</UI> and pick your survey file as a
+              CSV: name, northing, easting, elevation, in the site's coordinate
+              system or as latitude and longitude. Say which are checkpoints.
+              They start for staff only; tick <UI>Clients can see this</UI>{" "}
+              under the file to show them on share links. KML files have the
+              same switch.
             </li>
             <li>
               Markers, lines and measurements have opacity sliders too: open{" "}

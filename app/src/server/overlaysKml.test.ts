@@ -66,6 +66,19 @@ describe("a KML or KMZ overlay", () => {
     expect((await call("GET", `${ready}/original`, undefined, "", false)).status).toBe(404);
   });
 
+  it("is for staff only while set so, and can be switched either way", async () => {
+    const id = await readyFile();
+    expect((await call("PATCH", id, { checkNeeded: "no" })).status).toBe(400);
+    expect((await call("PATCH", id, { checkNeeded: true })).status).toBe(200);
+    expect(await list(false)).toEqual([]);
+    expect(await list(true)).toHaveLength(1);
+    expect((await call("GET", `${id}/linework`, undefined, "", false)).status).toBe(404);
+    expect((await call("PATCH", id, { checkNeeded: false }, "application/json", false)).status).toBe(403);
+    expect((await call("PATCH", id, { checkNeeded: false })).status).toBe(200);
+    expect(await list(false)).toHaveLength(1);
+    expect(parseNewMapFile({ kind: "kml", drawing: DRAWING, checkNeeded: true })).toMatchObject({ checkNeeded: true });
+  });
+
   it("can be renamed and given a starting opacity, not moved, and only by staff", async () => {
     const id = await readyFile();
     expect((await call("PATCH", id, { opacity: 40, name: "Lease 2026" })).status).toBe(200);

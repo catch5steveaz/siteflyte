@@ -32,6 +32,7 @@ import { layerVisibilityKey, provisionalPlacement } from './drawings.js';
 import { mapFileLayer } from './kmllayer.js';
 import { isMapFile, milesApart, readMapFile, uploadMapFile } from './kml.js';
 import { hiddenFolders } from './planprefs.js';
+import { controlFile, controlSvg, readControl } from './control.js';
 import { applySimilarity, fitSimilarity, invertSimilarity } from './similarity.js';
 
 const FT_PER_M = 3.28084;
@@ -335,6 +336,7 @@ export function setupOverlays({ map, dataBase, list, section, below, onEditChang
         const layersEl = layerList(o, layer);
         if (layersEl) row.append(layersEl);
       }
+      if (isKml(o) && canEdit) row.append(clientSwitch(o));
       list.append(row);
     }
     if (canEdit) list.append(importer);
@@ -348,7 +350,93 @@ export function setupOverlays({ map, dataBase, list, section, below, onEditChang
   const pickBtn = Object.assign(document.createElement('button'), { className: 'plan-adjust', textContent: 'Import KML / KMZ' });
   const said = Object.assign(document.createElement('p'), { className: 'hint' });
   said.setAttribute('role', 'status');
-  importer.append(pick, pickBtn, said);
+  const ctlPick = Object.assign(document.createElement('input'), { type: 'file', accept: '.csv,.txt,text/csv,text/plain', hidden: true });
+  const ctlBtn = Object.assign(document.createElement('button'), { className: 'plan-adjust', textContent: 'Import GCPs / checkpoints' });
+  importer.append(pick, pickBtn, ctlPick, ctlBtn, said);
+
+  // Whether share links show this one. Staff always see it.
+  function clientSwitch(o) {
+    const lab = document.createElement('label');
+    lab.className = 'client-switch';
+    const cb = Object.assign(document.createElement('input'), { type: 'checkbox', checked: !o.checkNeeded });
+    cb.onchange = async () => {
+      cb.disabled = true;
+      const res = await fetch(`${dataBase}/overlays/${o.id}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ checkNeeded: !cb.checked }) }).catch(() => null);
+      cb.disabled = false;
+      if (res?.ok) { o.checkNeeded = !cb.checked; return; }
+      cb.checked = !cb.checked;
+      alert(`That wasn't saved${res ? `: ${await res.text()}` : '. Check your connection.'}`);
+    };
+    lab.append(cb, ' Clients can see this');
+    return lab;
+  }
+
+  // ---------- GCPs and checkpoints: read the file, then a person settles which is which
+  ctlBtn.onclick = () => ctlPick.click();
+  ctlPick.onchange = async () => {
+    const file = ctlPick.files[0];
+    ctlPick.value = '';
+    if (!file) return;
+    said.textContent = '';
+    try {
+      if (file.size > 5 * 1024 * 1024) throw new Error('it is over 5 MB. Save only the control points and try again.');
+      if (/\.xlsx?$/i.test(file.name)) throw new Error('save it from Excel as a CSV first.');
+      const box = await siteBox();
+      const back = proj4(crs.key, 'EPSG:4326');
+      const read = readControl(await file.text(), { toLonLat: (p) => back.forward(p), siteBox: box, crs });
+      if (read.points.length > 2000) throw new Error('it has more than 2,000 points. Save only the control points and try again.');
+      const chosen = await askRoles(file, read);
+      if (!chosen) return;
+      ctlBtn.disabled = true;
+      const id = await uploadMapFile(`${dataBase}/overlays`, file, { ...controlFile(read.points, read.notes), type: 'text/csv' }, (s) => { said.textContent = `${file.name}: ${s}`; }, { hidden: !chosen.clients });
+      await load();
+      said.textContent = `${read.points.length} ${read.points.length === 1 ? 'point' : 'points'} added${chosen.clients ? '' : ', for staff only'}.`;
+      zoomTo(id);
+    } catch (e) { said.textContent = `${file.name}: ${e.message}`; }
+    ctlBtn.disabled = false;
+  };
+  /** Resolves to { clients } once each point's role is settled, or null when canceled. */
+  function askRoles(file, { points, notes }) {
+    const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+    const unknown = points.filter((p) => !p.role).map((p) => p.name);
+    const unsure = unknown.length;
+    const dlg = el('dialog', { className: 'ctl-dialog' });
+    dlg.setAttribute('aria-label', 'GCPs and checkpoints');
+    const selects = [];
+    const setAll = (role) => { for (const s of selects) { s.value = role; s.onchange(); } };
+    const count = el('p', { className: 'hint' });
+    const tally = () => { const c = points.filter((p) => p.role === 'check').length; count.textContent = `${points.length - c} GCPs, ${c} checkpoints`; };
+    const list = el('div', { className: 'ctl-list' });
+    for (const p of points) {
+      p.role ??= 'gcp';
+      const icon = el('img', { alt: '', width: 20, height: 20, src: controlSvg(p.role) });
+      const s = el('select', {}, el('option', { value: 'gcp', textContent: 'GCP' }), el('option', { value: 'check', textContent: 'Checkpoint' }));
+      s.value = p.role;
+      s.setAttribute('aria-label', `What ${p.name} is`);
+      s.onchange = () => { p.role = s.value; icon.src = controlSvg(p.role); tally(); };
+      selects.push(s);
+      list.append(el('div', {}, icon, el('span', { textContent: p.name }), el('small', { textContent: p.z === null ? '' : `${p.z.toFixed(2)} ${p.zUnit}` }), s));
+    }
+    tally();
+    const btn = (textContent, onclick, className = 'plan-adjust') => el('button', { type: 'button', textContent, onclick, className });
+    const clients = el('input', { type: 'checkbox' });
+    return new Promise((done) => {
+      let answer = null;
+      dlg.append(
+        el('h2', { textContent: 'GCPs and checkpoints' }),
+        el('p', { textContent: file.name }),
+        ...(unsure ? [el('p', { textContent: unsure === points.length ? 'The file doesn’t say which are which, so all are set as GCPs. Change any that are checkpoints.' : `The file doesn’t say what ${unknown.slice(0, 4).join(', ')}${unsure > 4 ? ` and ${unsure - 4} more` : ''} ${unsure === 1 ? 'is' : 'are'}: set as GCP. Change it if that’s wrong.` })] : []),
+        ...notes.map((t) => el('p', { className: 'ctl-note', textContent: t })),
+        el('div', { className: 'ctl-row' }, btn('All GCPs', () => setAll('gcp')), btn('All checkpoints', () => setAll('check')), count),
+        list,
+        el('label', {}, clients, ' Clients can see these (you can change this later)'),
+        el('div', { className: 'ctl-row ctl-end' }, btn('Cancel', () => dlg.close()), btn('Add to map', () => { answer = { clients: clients.checked }; dlg.close(); }, 'plan-adjust ctl-go')),
+      );
+      dlg.onclose = () => { dlg.remove(); done(answer); };
+      document.body.append(dlg);
+      dlg.showModal();
+    });
+  }
   pickBtn.onclick = () => pick.click();
   pick.onchange = async () => {
     const files = [...pick.files];

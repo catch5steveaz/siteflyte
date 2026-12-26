@@ -7,8 +7,9 @@ import Point from 'ol/geom/Point.js';
 import LineString from 'ol/geom/LineString.js';
 import Polygon from 'ol/geom/Polygon.js';
 import { fromLonLat, transformExtent } from 'ol/proj.js';
-import { Style, Stroke, Fill, Text, Circle as CircleStyle } from 'ol/style.js';
+import { Style, Stroke, Fill, Text, Icon, Circle as CircleStyle } from 'ol/style.js';
 import { fetchMapFile } from './kml.js';
+import { controlSvg } from './control.js';
 
 const rgba = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})`;
 const cache = {};
@@ -16,6 +17,7 @@ const once = (key, make) => (cache[key] ??= make());
 
 /** The shape's own look, without its name. */
 export function shapeStyle(item) {
+  if (item.sym) return once(`s${item.sym}`, () => new Style({ zIndex: 3, image: new Icon({ src: controlSvg(item.sym), declutterMode: 'none' }) }));
   if (item.t === 'point') return once(`p${item.color}${item.alpha}`, () => new Style({
     zIndex: 3,
     image: new CircleStyle({ radius: 6, declutterMode: 'none', fill: new Fill({ color: rgba(item.color, item.alpha) }), stroke: new Stroke({ color: rgba('#ffffff', item.alpha), width: 2 }) }),
@@ -24,12 +26,12 @@ export function shapeStyle(item) {
   if (item.t === 'line') return once(`l${item.color}${item.alpha}${item.width}`, () => new Style({ zIndex: 2, stroke }));
   return once(`a${item.color}${item.alpha}${item.width}${item.fill}${item.fillAlpha}`, () => new Style({ zIndex: 1, stroke, fill: new Fill({ color: rgba(item.fill, item.fillAlpha) }) }));
 }
-const named = (item) => once(`t${item.t}${item.name}`, () => new Style({
+const named = (item) => once(`t${item.sym ?? item.t}${item.name}`, () => new Style({
   zIndex: 4,
   text: new Text({
     text: item.name,
     font: '600 12px system-ui, sans-serif',
-    ...(item.t === 'point' ? { offsetY: 15 } : item.t === 'line' ? { placement: 'line', textBaseline: 'bottom' } : { overflow: false }),
+    ...(item.t === 'point' ? { offsetY: item.sym ? 22 : 15 } : item.t === 'line' ? { placement: 'line', textBaseline: 'bottom' } : { overflow: false }),
     fill: new Fill({ color: '#ffffff' }),
     stroke: new Stroke({ color: 'rgba(0,0,0,0.75)', width: 3 }),
   }),

@@ -355,7 +355,7 @@ export const overlays = sqliteTable(
     // DXF and KML: JSON { bbox, layers: [{ name, color, on, count }], notes }, for the plan list.
     drawing: text("drawing"),
     // DXF only: placed by eye or by weak project coordinates, so an admin must look at it on
-    // the map before anyone else sees it.
+    // the map before anyone else sees it. A KML or control file: staff only while set.
     checkNeeded: integer("check_needed", { mode: "boolean" }).notNull().default(false),
     createdBy: text("created_by").notNull(),
     createdAt: text("created_at")

@@ -187,7 +187,28 @@ body.details-open .details-handle { margin-right:min(300px, 85vw); }
 .fade-row input { flex:1; min-width:0; accent-color:var(--accent); }
 /* KML and KMZ: the import button, what a clicked shape says, and pins in 3D. */
 .kml-import { padding:4px 0 8px; }
-.kml-import .plan-adjust { padding:5px 10px; }
+.kml-import .plan-adjust { padding:5px 10px; margin:0 6px 6px 0; }
+.plan-row .client-switch { padding-left:22px; font-size:12px; color:var(--muted); }
+.kml-tag.control { padding-bottom:16px; }
+.kml-tag.control::after { width:22px; height:22px; margin-left:-11px; bottom:-11px; border:0; border-radius:0; background:var(--img) center/contain no-repeat; }
+.ctl-dialog { width:min(440px, calc(100vw - 32px)); max-height:min(640px, calc(100vh - 32px)); box-sizing:border-box; padding:16px; color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:10px; font-size:14px; }
+.ctl-dialog[open] { display:flex; flex-direction:column; gap:10px; }
+.ctl-dialog::backdrop { background:rgba(0,0,0,.55); }
+.ctl-dialog h2, .ctl-dialog p { margin:0; }
+.ctl-dialog h2 { font-size:17px; }
+.ctl-dialog p { overflow-wrap:anywhere; }
+.ctl-dialog .hint { color:var(--muted); font-size:12px; }
+.ctl-note { padding:8px 10px; border-left:3px solid var(--accent); background:#262b33; }
+.ctl-list { flex:1 1 auto; min-height:80px; overflow:auto; border:1px solid var(--line); border-radius:6px; }
+.ctl-list > div { display:flex; align-items:center; gap:8px; padding:6px 10px; border-top:1px solid var(--line); }
+.ctl-list > div:first-child { border-top:0; }
+.ctl-list span { flex:1; min-width:0; overflow-wrap:anywhere; }
+.ctl-list small { color:var(--muted); font-variant-numeric:tabular-nums; }
+.ctl-list select { background:#262b33; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:4px; }
+.ctl-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.ctl-row .plan-adjust { padding:7px 12px; }
+.ctl-end { justify-content:flex-end; }
+.ctl-row .ctl-go { background:var(--accent); border-color:var(--accent); color:var(--on-accent); font-weight:700; }
 .kml-import .hint { padding:0; white-space:pre-line; overflow-wrap:anywhere; }
 .plan-row label { overflow-wrap:anywhere; }
 .kml-card { grid-area:map; align-self:end; justify-self:center; z-index:6; position:relative; width:min(340px, calc(100vw - 40px)); max-height:40%; overflow:auto; margin-bottom:72px; padding:10px 40px 10px 12px; background:var(--panel); border:1px solid var(--line); border-radius:8px; box-shadow:0 4px 16px rgba(0,0,0,.4); font-size:13px; }

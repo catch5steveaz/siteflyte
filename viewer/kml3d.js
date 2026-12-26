@@ -6,6 +6,7 @@ import VectorSource from '@giro3d/giro3d/sources/VectorSource.js';
 import { Vector3 } from 'three';
 import proj4 from 'proj4';
 import { fetchMapFile } from './kml.js';
+import { controlSvg } from './control.js';
 import { shapesOf, shapeStyle } from './kmllayer.js';
 import { hiddenFolders, planOpacity, planShown } from './planprefs.js';
 
@@ -75,6 +76,7 @@ export async function setupKml3d({ instance, sets, siteDef, dataBase, files, lis
       el.className = 'kml-tag';
       el.style.setProperty('--pin', item.color);
       el.textContent = item.name;
+      if (item.sym) { el.classList.add('control'); el.style.setProperty('--img', `url("${controlSvg(item.sym)}")`); }
       host.append(el);
       mine.push({ el, at, z: null });
     }

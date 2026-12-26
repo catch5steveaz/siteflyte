@@ -16,7 +16,8 @@ import { abortUpload, handlePieces, isWholePut, packRules } from "./uploadPieces
  *          (projectCoords.ts), from the drawing being in the site's system already, or by eye.
  *   kml    a Google Earth file (KML or KMZ): pins, lines and areas per folder, gzipped JSON made in
  *          the browser (viewer/kml.js). It is in longitude and latitude, so it needs no placing and
- *          shows as soon as it is ready.
+ *          shows as soon as it is ready. GCPs and checkpoints from a survey CSV (viewer/control.js)
+ *          are one of these too. `checkNeeded` here means staff only: share links don't show it.
  *
  *   GET    <base>/overlays                              everyone: placed, ready plans (admins see all);
  *                                                       a DXF plan waiting for an admin's check is admins' only
@@ -86,6 +87,7 @@ const ORIGINALS = {
   "application/dxf": "dxf",
   "application/vnd.google-earth.kml+xml": "kml",
   "application/vnd.google-earth.kmz": "kmz",
+  "text/csv": "csv",
 } as const;
 type OriginalExt = (typeof ORIGINALS)[keyof typeof ORIGINALS];
 /** The original as uploaded: a PDF plan set, a PNG/JPG sheet, a DXF, a KML or a KMZ. File extension, or null if not allowed. */
@@ -100,7 +102,7 @@ const kindOf = (row: { kind: string }): Kind => (row.kind === "dxf" || row.kind 
 const ALLOWED: Record<Kind, { ext: readonly OriginalExt[]; say: string }> = {
   image: { ext: ["pdf", "jpg", "png"], say: "Expected a PDF, PNG or JPG" },
   dxf: { ext: ["dxf"], say: "Expected a DXF" },
-  kml: { ext: ["kml", "kmz"], say: "Expected a KML or KMZ" },
+  kml: { ext: ["csv", "kml", "kmz"], say: "Expected a KML, a KMZ or a CSV" },
 };
 /** The files a plan of this kind is made of. */
 const FILES: Record<Kind, readonly ("tiles.bin" | "linework" | "original")[]> = {
@@ -151,7 +153,7 @@ export function publicRow(
   };
 }
 
-/** May someone who isn't an admin see this plan? Ready, placed, and (DXF) checked. */
+/** May someone who isn't an admin see this plan? Ready, placed, and checked (DXF) or meant for clients (KML). */
 const shown = (row: { ready: boolean; transform: string | null; checkNeeded: boolean }) =>
   row.ready && !!row.transform && !row.checkNeeded;
 
@@ -456,7 +458,12 @@ function parseEdit(body: unknown, fixed = false) {
   if (!body || typeof body !== "object") return null;
   const b = body as Record<string, unknown>;
   if (fixed && b.transform !== undefined) return null;
-  const out: { name?: string; transform?: string | null; opacity?: number } = {};
+  const out: { name?: string; transform?: string | null; opacity?: number; checkNeeded?: boolean } = {};
+  // A KML or control file: whether share links show it.
+  if (fixed && b.checkNeeded !== undefined) {
+    if (typeof b.checkNeeded !== "boolean") return null;
+    out.checkNeeded = b.checkNeeded;
+  }
   if (b.name !== undefined) {
     const v = str(b.name, 80);
     if (v === null) return null;
@@ -563,6 +570,7 @@ export function parseNewMapFile(body: unknown) {
   if (name === null || !drawing) return null;
   const [west, south, east, north] = drawing.bbox;
   if (west < -180 || east > 180 || south < -90 || north > 90) return null;
+  if (b.checkNeeded !== undefined && typeof b.checkNeeded !== "boolean") return null;
   return {
     name,
     width: 0,
@@ -571,6 +579,7 @@ export function parseNewMapFile(body: unknown) {
     kind: "kml",
     drawing: JSON.stringify(drawing),
     transform: JSON.stringify(LONLAT),
+    checkNeeded: b.checkNeeded === true,
     opacity: 100,
   };
 }

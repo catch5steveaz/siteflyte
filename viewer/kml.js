@@ -323,21 +323,21 @@ export function milesApart(a, b) {
 
 /**
  * Uploads a read map file to a site: `base` is its ".../overlays" address (src/server/overlays.ts).
- * Everyone who sees the site's plans then sees it. Resolves to its id.
+ * Everyone who sees the site's plans then sees it, or staff only when `hidden`. Resolves to its id.
  */
-export async function uploadMapFile(base, file, read, say = () => {}) {
+export async function uploadMapFile(base, file, read, say = () => {}, { hidden = false } = {}) {
   const ok = async (res) => { if (!res.ok) throw new Error((await res.text()) || `The upload failed (${res.status}).`); return res; };
   const packed = await new Response(new Blob([JSON.stringify({ v: 1, layers: read.layers })]).stream().pipeThrough(new CompressionStream('gzip'))).blob();
   say('uploading…');
   const { id } = await (await ok(await fetch(base, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ kind: 'kml', name: file.name.replace(/\.(kml|kmz)$/i, '').trim().slice(0, 80), drawing: read.meta }),
+    body: JSON.stringify({ kind: 'kml', name: file.name.replace(/\.(kml|kmz|csv|txt)$/i, '').trim().slice(0, 80), drawing: read.meta, checkNeeded: hidden }),
   }))).json();
   try {
     const put = (part, body, type) => fetch(`${base}/${id}/${part}`, { method: 'PUT', headers: { 'content-type': type }, body });
     await ok(await put('linework', packed, 'application/gzip'));
-    await ok(await put('original', file, `application/vnd.google-earth.${read.zipped ? 'kmz' : 'kml+xml'}`));
+    await ok(await put('original', file, read.type ?? `application/vnd.google-earth.${read.zipped ? 'kmz' : 'kml+xml'}`));
     await ok(await fetch(`${base}/${id}/ready`, { method: 'POST' }));
     return id;
   } catch (e) {
