@@ -10,7 +10,7 @@ import {
   Search,
   Settings2,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
@@ -27,7 +27,7 @@ import { Selector } from "@astryxdesign/core/Selector";
 import { Heading, Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { AppShell } from "@/client/components/AppShell";
-import { CompanyPicker } from "@/client/components/CompanyPicker";
+import { CompanyPicker, type TypedCompany } from "@/client/components/CompanyPicker";
 import { ProjectCards } from "@/client/components/ProjectCards";
 import { SitesMap } from "@/client/components/SitesMap";
 import { listProjects, shortDay, type Order } from "@/client/lib/projects";
@@ -250,6 +250,7 @@ function NewProject({
   const [name, setName] = useState("");
   const [companyId, setCompanyId] = useState<string | null>(null);
   const [place, setPlace] = useState("");
+  const typed: TypedCompany = useRef(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
@@ -268,7 +269,9 @@ function NewProject({
           setError(null);
           setBusy(true);
           try {
-            const { code } = await createSite({ data: { name, companyId, place } });
+            // A company typed in but not added yet is added now.
+            const company = (await typed.current?.()) ?? companyId;
+            const { code } = await createSite({ data: { name, companyId: company, place } });
             await router.navigate({ to: "/manage/$code", params: { code: code.toLowerCase() } });
           } catch (err) {
             setError(err instanceof Error ? err.message : "That didn't work.");
@@ -294,7 +297,12 @@ function NewProject({
               setError(null);
             }}
           />
-          <CompanyPicker companies={companies} value={companyId} onChange={setCompanyId} />
+          <CompanyPicker
+            companies={companies}
+            value={companyId}
+            onChange={setCompanyId}
+            typed={typed}
+          />
           <TextInput
             label="Location"
             value={place}

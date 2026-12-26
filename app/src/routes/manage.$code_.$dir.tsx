@@ -3,10 +3,11 @@ import { ArrowLeft, Map as MapIcon } from "lucide-react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Icon } from "@astryxdesign/core/Icon";
-import { HStack, VStack } from "@astryxdesign/core/Layout";
+import { VStack } from "@astryxdesign/core/Layout";
 import { Text } from "@astryxdesign/core/Text";
 import { AppShell } from "@/client/components/AppShell";
 import { FlightsSection } from "@/client/components/FlightsSection";
+import { SiteTrail } from "@/client/components/SiteHeading";
 import { PageHeader } from "@/client/components/PageHeader";
 import { PanoramasSection } from "@/client/components/PanoramasSection";
 import { isDay, localDate, longDate } from "@/client/lib/dates";
@@ -50,14 +51,10 @@ function DatePage() {
   return (
     <AppShell
       nav={
-        <HStack gap={2} vAlign="center">
-          <Text color="secondary">/</Text>
-          <Text weight="medium" maxLines={1}>
-            {site.name}
-          </Text>
+        <SiteTrail site={site} companies={data.companies}>
           <Text color="secondary">/</Text>
           <Text weight="medium">{longDate(dir)}</Text>
-        </HStack>
+        </SiteTrail>
       }
     >
       <PageHeader

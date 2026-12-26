@@ -229,7 +229,7 @@ function CompanyBlock({ company }: { company: Company }) {
           {company.sites.length === 0 && (
             <ListItem
               label={<Text color="secondary">No sites yet</Text>}
-              description="Pick this company when you add a site, or under Site details on a site's Manage page."
+              description="Pick this company when you add a site, or with Edit at the top of a site's Manage page."
             />
           )}
           {company.sites.map((s) => (

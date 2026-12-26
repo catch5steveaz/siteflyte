@@ -29,7 +29,7 @@ import { useConfirm } from "@/client/components/useConfirm";
 import { ClientLogoSection } from "@/client/components/ClientLogoSection";
 import { CopyButton } from "@/client/components/CopyButton";
 import { ReportsSection } from "@/client/components/ReportsSection";
-import { SiteDetailsSection } from "@/client/components/SiteDetailsSection";
+import { SiteHeading, SiteTrail } from "@/client/components/SiteHeading";
 import { DatesSection } from "@/client/components/DatesSection";
 import { OverlaysSection } from "@/client/components/OverlaysSection";
 import { ProjectCoordsSection } from "@/client/components/ProjectCoordsSection";
@@ -81,17 +81,11 @@ function SitePage() {
   const code = site.code.toLowerCase();
   return (
     <AppShell
-      nav={
-        <HStack gap={2} vAlign="center">
-          <Text color="secondary">/</Text>
-          <Text weight="medium" maxLines={1}>
-            {site.name}
-          </Text>
-        </HStack>
-      }
+      nav={<SiteTrail site={site} companies={data.companies} />}
     >
-      <PageHeader
-        title={`Manage ${site.name}`}
+      <SiteHeading
+        site={site}
+        companies={data.companies}
         description={
           site.closedAt
             ? "This site is closed and read-only. Open a date to see what is on it. Share links work as before."
@@ -204,8 +198,6 @@ function ManagePanel({ code, data }: { code: string; data: Loaded }) {
       <DatesSection code={code} flights={data.flights} closed={!!data.site.closedAt} />
 
       <ReportsSection code={code} closed={!!data.site.closedAt} />
-
-      <SiteDetailsSection key={code} site={data.site} companies={data.companies} />
 
       {data.trash.length + data.deletedItems.length > 0 && (
         <Block

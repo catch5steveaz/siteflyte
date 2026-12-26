@@ -392,7 +392,7 @@ function Guide() {
             </li>
             <li>
               Pick that company for each of its sites: when you add the site, or
-              under <UI>Site details</UI> on its Manage page. Add the location
+              with <UI>Edit</UI> at the top of its Manage page. Add the location
               there too.
             </li>
             <li>
