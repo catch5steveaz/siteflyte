@@ -2,17 +2,20 @@ import { createFileRoute, useRouter } from "@tanstack/react-router";
 import {
   BookOpen,
   Building2,
+  LayoutGrid,
   List as ListIcon,
   Map as MapIcon,
   MapPinned,
+  Plus,
+  Search,
   Settings2,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
+import { Dialog } from "@astryxdesign/core/Dialog";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { Grid } from "@astryxdesign/core/Grid";
 import { Icon } from "@astryxdesign/core/Icon";
 import { HStack, VStack } from "@astryxdesign/core/Layout";
 import { List, ListItem } from "@astryxdesign/core/List";
@@ -20,30 +23,34 @@ import {
   SegmentedControl,
   SegmentedControlItem,
 } from "@astryxdesign/core/SegmentedControl";
+import { Selector } from "@astryxdesign/core/Selector";
 import { Heading, Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { AppShell } from "@/client/components/AppShell";
 import { CompanyPicker } from "@/client/components/CompanyPicker";
-import { PageHeader } from "@/client/components/PageHeader";
+import { ProjectCards } from "@/client/components/ProjectCards";
 import { SitesMap } from "@/client/components/SitesMap";
+import { listProjects, shortDay, type Order } from "@/client/lib/projects";
 import { createSite, getSites } from "@/serverFunctions/sites";
 
 export const Route = createFileRoute("/")({
   loader: () => getSites(),
-  head: () => ({ meta: [{ title: "Your sites · Top Flight Aerial" }] }),
+  head: () => ({ meta: [{ title: "Projects · Top Flight Aerial" }] }),
   component: Sites,
 });
 
-// Map or list, remembered per browser (storage can be off: then it's the map every time).
-const VIEW_KEY = "siteflyte-home-view";
+// Cards, list or map, remembered per browser (storage can be off: then it's the cards every time).
+type View = "cards" | "list" | "map";
+const VIEW_KEY = "topflight-projects-view";
 function useHomeView() {
-  const [view, setView] = useState<"map" | "list">("map");
+  const [view, setView] = useState<View>("cards");
   useEffect(() => {
     try {
-      if (localStorage.getItem(VIEW_KEY) === "list") setView("list");
+      const saved = localStorage.getItem(VIEW_KEY);
+      if (saved === "list" || saved === "map") setView(saved);
     } catch {}
   }, []);
-  const choose = (v: "map" | "list") => {
+  const choose = (v: View) => {
     setView(v);
     try {
       localStorage.setItem(VIEW_KEY, v);
@@ -52,173 +59,261 @@ function useHomeView() {
   return [view, choose] as const;
 }
 
+const ALL = "all";
+const NO_COMPANY = "none";
+
 function Sites() {
   const { sites, companies } = Route.useLoaderData();
-  const groups = byCompany(sites);
   const [view, setView] = useHomeView();
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState(ALL);
+  const [order, setOrder] = useState<Order>("latest");
+  const [adding, setAdding] = useState(false);
+  const clients = [...new Set(sites.map((s) => s.client).filter((c) => c !== null))].sort((a, b) =>
+    a.localeCompare(b),
+  );
+  const shown = listProjects(sites, {
+    query,
+    company: filter === ALL ? null : filter === NO_COMPANY ? "" : filter.slice(2),
+    order,
+  });
+  const add = (
+    <Button
+      label="New project"
+      variant="primary"
+      icon={<Icon icon={Plus} />}
+      onClick={() => setAdding(true)}
+    />
+  );
   return (
-    <AppShell wide={view === "map" && sites.length > 0}>
-      <PageHeader
-        title="Your sites"
-        description="Orthomosaics, elevation, 3D and measurements, by flight date."
-        actions={
-          <>
-          <Button
-            label="Companies"
-            href="/companies"
-            size="sm"
-            icon={<Icon icon={Building2} />}
-          />
-          <Button
-            label="Guide"
-            href="/guide"
-            size="sm"
-            icon={<Icon icon={BookOpen} />}
-          />
-          </>
-        }
-      />
-      {sites.length === 0 ? (
-        <Card>
-          <EmptyState
-            icon={<Icon icon={MapPinned} size="lg" color="secondary" />}
-            title="No sites yet"
-            description="Add your first site below, then upload a flight from its Manage page."
-          />
-        </Card>
-      ) : (
-        <>
-          <HStack>
-            <SegmentedControl
-              label="Show sites as"
-              value={view}
-              onChange={(v) => setView(v as "map" | "list")}
-            >
-              <SegmentedControlItem
-                value="map"
-                label="Map"
-                icon={<Icon icon={MapIcon} size="sm" />}
-              />
-              <SegmentedControlItem
-                value="list"
-                label="List"
-                icon={<Icon icon={ListIcon} size="sm" />}
-              />
-            </SegmentedControl>
+    <AppShell wide>
+      <div className="projects-page">
+        <div className="projects-head">
+          <Heading level={1}>Projects</Heading>
+          <HStack gap={2} vAlign="center" wrap="wrap">
+            <Button label="Companies" href="/companies" icon={<Icon icon={Building2} />} />
+            <Button label="Guide" href="/guide" icon={<Icon icon={BookOpen} />} />
+            {add}
           </HStack>
-          {view === "map" ? (
-            <SitesMap sites={sites} />
-          ) : (
-            groups.map(([company, list]) => (
-            <VStack key={company} gap={2}>
-            {(groups.length > 1 || company) && <Heading level={2}>{company || "No company"}</Heading>}
-            <Card padding={1}>
-              <List hasDividers density="spacious">
-                {list.map((s) => (
-                  <ListItem
-                    key={s.code}
-                    // Full-page viewer (a Worker redirect, not a router route).
-                    href={`/sites/${s.code.toLowerCase()}`}
-                    startContent={<Icon icon={MapPinned} color="accent" />}
-                    label={
-                      <Text weight="medium">{s.name}</Text>
-                    }
-                    description={
-                      (s.closedAt ? "Closed · " : "") +
-                      (s.place ? `${s.place} · ` : "") +
-                      (s.flights === 0
-                        ? "No flights published yet"
-                        : `${s.flights} flight${s.flights === 1 ? "" : "s"} · latest ${s.latest}`)
-                    }
-                    endContent={
-                      s.manage ? (
-                        <Button
-                          label="Manage"
-                          href={`/manage/${s.code.toLowerCase()}`}
-                          size="sm"
-                          icon={<Icon icon={Settings2} />}
-                        />
-                      ) : undefined
-                    }
+        </div>
+        {sites.length === 0 ? (
+          <Card>
+            <EmptyState
+              icon={<Icon icon={MapPinned} size="lg" color="secondary" />}
+              title="No projects yet"
+              description="Add your first project, then upload a flight to it."
+              actions={add}
+            />
+          </Card>
+        ) : (
+          <>
+            <div className="projects-tools">
+              {/* The map has a search of its own, beside its list. */}
+              {view !== "map" && (
+                <>
+                  <div className="projects-search">
+                    <TextInput
+                      label="Search projects"
+                      isLabelHidden
+                      placeholder="Search projects, companies or places"
+                      value={query}
+                      onChange={setQuery}
+                      startIcon={Search}
+                      hasClear
+                    />
+                  </div>
+                  {clients.length > 0 && (
+                    <Selector
+                      label="Company"
+                      isLabelHidden
+                      value={filter}
+                      options={[
+                        { value: ALL, label: "All companies" },
+                        ...clients.map((c) => ({ value: `c:${c}`, label: c })),
+                        ...(sites.some((s) => s.client === null)
+                          ? [{ value: NO_COMPANY, label: "No company" }]
+                          : []),
+                      ]}
+                      onChange={(v) => setFilter(v || ALL)}
+                    />
+                  )}
+                  <Selector
+                    label="Order"
+                    isLabelHidden
+                    value={order}
+                    options={[
+                      { value: "latest", label: "Last flown" },
+                      { value: "name", label: "Name" },
+                    ]}
+                    onChange={(v) => setOrder(v === "name" ? "name" : "latest")}
                   />
-                ))}
-              </List>
-            </Card>
-            </VStack>
-            ))
-          )}
-        </>
-      )}
-      <NewSite companies={companies} />
+                </>
+              )}
+              <div className="projects-view">
+                <SegmentedControl
+                  label="Show projects as"
+                  value={view}
+                  onChange={(v) => setView(v as View)}
+                >
+                  <SegmentedControlItem
+                    value="cards"
+                    label="Cards"
+                    icon={<Icon icon={LayoutGrid} size="sm" />}
+                  />
+                  <SegmentedControlItem
+                    value="list"
+                    label="List"
+                    icon={<Icon icon={ListIcon} size="sm" />}
+                  />
+                  <SegmentedControlItem
+                    value="map"
+                    label="Map"
+                    icon={<Icon icon={MapIcon} size="sm" />}
+                  />
+                </SegmentedControl>
+              </div>
+            </div>
+            {view === "map" ? (
+              <SitesMap sites={sites} />
+            ) : shown.length === 0 ? (
+              <Card>
+                <EmptyState
+                  title="No projects match"
+                  description="Try another word, or show all companies."
+                  actions={
+                    <Button
+                      label="Show all"
+                      onClick={() => {
+                        setQuery("");
+                        setFilter(ALL);
+                      }}
+                    />
+                  }
+                />
+              </Card>
+            ) : view === "cards" ? (
+              <ProjectCards projects={shown} />
+            ) : (
+              <Card padding={1}>
+                <List hasDividers density="spacious">
+                  {shown.map((s) => (
+                    <ListItem
+                      key={s.code}
+                      // Full-page viewer (a Worker redirect, not a router route).
+                      href={`/sites/${s.code.toLowerCase()}`}
+                      startContent={<Icon icon={MapPinned} color="accent" />}
+                      label={<Text weight="medium">{s.name}</Text>}
+                      description={[
+                        s.closedAt ? "Closed" : "",
+                        s.client ?? "",
+                        s.place,
+                        s.latest
+                          ? `${s.flights} flight${s.flights === 1 ? "" : "s"}, last ${shortDay(s.latest)}`
+                          : "No flights yet",
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                      endContent={
+                        s.manage ? (
+                          <Button
+                            label="Manage"
+                            href={`/manage/${s.code.toLowerCase()}`}
+                            size="sm"
+                            icon={<Icon icon={Settings2} />}
+                          />
+                        ) : undefined
+                      }
+                    />
+                  ))}
+                </List>
+              </Card>
+            )}
+          </>
+        )}
+      </div>
+      <NewProject companies={companies} isOpen={adding} onClose={() => setAdding(false)} />
     </AppShell>
   );
 }
 
-/** Sites under their company's name, in order; the ones with none come last. */
-function byCompany<T extends { client: string | null }>(sites: T[]): [string, T[]][] {
-  const groups = new Map<string, T[]>();
-  for (const s of sites) groups.set(s.client ?? "", [...(groups.get(s.client ?? "") ?? []), s]);
-  return [...groups].sort(([a], [b]) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b)));
-}
-
-function NewSite({ companies }: { companies: { id: string; name: string }[] }) {
+/** Names a project and its company, then goes to its Manage page, where its first flight is uploaded. */
+function NewProject({
+  companies,
+  isOpen,
+  onClose,
+}: {
+  companies: { id: string; name: string }[];
+  isOpen: boolean;
+  onClose: () => void;
+}) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [companyId, setCompanyId] = useState<string | null>(null);
   const [place, setPlace] = useState("");
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
-    <VStack gap={3}>
-      <VStack gap={1}>
-        <Heading level={2}>Add a site</Heading>
-        <Text type="supporting" color="secondary">
-          Name it, pick the company it belongs to, and add its flights on its
-          Manage page.
-        </Text>
-      </VStack>
-      <Card padding={4}>
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (name.trim().length < 2) return setError("Type the site's name first.");
-            setError(null);
-            try {
-              await createSite({ data: { name, companyId, place } });
-              setName("");
-              setPlace("");
-              await router.invalidate();
-            } catch (err) {
-              setError(
-                err instanceof Error ? err.message : "That didn't work.",
-              );
-            }
-          }}
-        >
-          <VStack gap={4}>
-            <Grid columns={{ minWidth: 160, max: 3 }} gap={3}>
-              <TextInput
-                label="Site name"
-                value={name}
-                placeholder="e.g. Main Street grading"
-                isRequired
-                onChange={setName}
-              />
-              <CompanyPicker companies={companies} value={companyId} onChange={setCompanyId} />
-              <TextInput
-                label="Location"
-                value={place}
-                placeholder="e.g. Buckeye, AZ"
-                isOptional
-                onChange={setPlace}
-              />
-            </Grid>
-            <HStack>
-              <Button type="submit" variant="primary" label="Add site" />
-            </HStack>
+    <Dialog
+      isOpen={isOpen}
+      purpose="form"
+      width={460}
+      maxHeight="90dvh"
+      onOpenChange={(open) => !open && onClose()}
+    >
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (busy) return;
+          if (name.trim().length < 2) return setError("Type the project's name first.");
+          setError(null);
+          setBusy(true);
+          try {
+            const { code } = await createSite({ data: { name, companyId, place } });
+            await router.navigate({ to: "/manage/$code", params: { code: code.toLowerCase() } });
+          } catch (err) {
+            setError(err instanceof Error ? err.message : "That didn't work.");
+            setBusy(false);
+          }
+        }}
+      >
+        <VStack gap={4}>
+          <VStack gap={1}>
+            <Heading level={2}>New project</Heading>
+            <Text type="supporting" color="secondary">
+              Next, you upload its first flight.
+            </Text>
           </VStack>
-        </form>
-      </Card>
-      {error && <Banner status="error" title={error} />}
-    </VStack>
+          <TextInput
+            label="Project name"
+            value={name}
+            placeholder="e.g. Main Street grading"
+            isRequired
+            hasAutoFocus
+            onChange={(v) => {
+              setName(v);
+              setError(null);
+            }}
+          />
+          <CompanyPicker companies={companies} value={companyId} onChange={setCompanyId} />
+          <TextInput
+            label="Location"
+            value={place}
+            placeholder="e.g. Buckeye, AZ"
+            isOptional
+            onChange={setPlace}
+          />
+          {error && <Banner status="error" title={error} />}
+          <HStack gap={2}>
+            <Button
+              type="submit"
+              variant="primary"
+              label={busy ? "Creating…" : "Create project"}
+              isDisabled={busy}
+            />
+            <Button type="button" label="Cancel" isDisabled={busy} onClick={onClose} />
+          </HStack>
+        </VStack>
+      </form>
+    </Dialog>
   );
 }

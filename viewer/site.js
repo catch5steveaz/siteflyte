@@ -169,7 +169,7 @@ export function decorateHeader(site) {
   const home = document.createElement('a');
   home.href = '/';
   home.className = 'brand';
-  home.setAttribute('aria-label', 'Your sites');
+  home.setAttribute('aria-label', 'Projects');
   home.append(...brand.childNodes);
   brand.replaceWith(home);
   if (site.manage) {

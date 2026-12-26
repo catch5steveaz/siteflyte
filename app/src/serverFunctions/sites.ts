@@ -64,7 +64,10 @@ export const getSites = createServerFn()
         closedAt: s.closedAt,
         flights: flights.length,
         latest: last ? String(last.date) : null,
-        latestDir: last ? String(last.dir) : null,
+        // A new upload for the same date is a new address, so no browser shows the old picture.
+        thumb: last
+          ? `/data/${s.code.toLowerCase()}/${String(last.dir)}/thumb.jpg?v=${encodeURIComponent(String(last.publishedAt ?? ""))}`
+          : null,
         // A new site's map has no Manage link until it has a flight, so the list carries one.
         location: siteLocation(s.dsmGrid),
         manage: true,
@@ -85,8 +88,8 @@ export const createSite = createServerFn({ method: "POST" })
       name: z
         .string()
         .trim()
-        .min(2, "Type the site's name first.")
-        .max(120, "A site name is at most 120 characters."),
+        .min(2, "Type the project's name first.")
+        .max(120, "A project name is at most 120 characters."),
       ...placing,
     }),
   )

@@ -37,7 +37,7 @@ export function AppShell({
             <HStack vAlign="center" gap={4} wrap="wrap">
               <StackItem size="fill">
                 <HStack vAlign="center" gap={4} wrap="wrap">
-                  <a href="/" aria-label="Your sites">
+                  <a href="/" aria-label="Projects">
                     <Brand />
                   </a>
                   {nav}

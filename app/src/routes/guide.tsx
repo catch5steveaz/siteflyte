@@ -222,11 +222,11 @@ function Guide() {
         <Section>
           <H2 n={3}>Adding a site</H2>
           <p>
-            On <UI>Your sites</UI>, fill in <UI>Add a site</UI>:
+            On <UI>Projects</UI>, click <UI>New project</UI> and fill in:
           </p>
           <ul className={list}>
             <li>
-              <UI>Site name</UI>.
+              <UI>Project name</UI>.
             </li>
             <li>
               <UI>Company</UI> (optional): pick one, or{" "}
