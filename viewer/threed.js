@@ -29,6 +29,16 @@ export function threeDLink(f) {
   return { text: '3D', title: '' };
 }
 
+/** The 2D page's big button: { text, ready }. Not ready means there is nothing to open in 3D, and why. */
+export function threeDButton(f) {
+  const has = (l) => f?.layers?.includes(l);
+  if (has('dsm') && has('ortho')) return { text: 'Open in 3D', ready: true };
+  const s = threeDState(f);
+  if (s === 'converting') return { text: '3D is still converting', ready: false };
+  if (has('pointcloud') || has('mesh')) return { text: 'Open in 3D', ready: true };
+  return { text: 'No 3D: this date has no DSM', ready: false };
+}
+
 // Point cloud detail. Giro3D loads a finer part of the cloud once its screen error passes
 // `subdivisionThreshold` (default 1); lower loads finer parts sooner: more points on screen,
 // more downloading and more memory. Giro3D warns that below 1 can crash a weak device, so

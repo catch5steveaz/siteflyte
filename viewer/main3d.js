@@ -188,15 +188,18 @@ function frame(box, z, sizeText) {
   controls.target.fromArray(start.target);
   controls.enableDamping = true;
   controls.maxPolarAngle = MAX_TILT;
+  controls.minDistance = 4 / siteDef.hToFt;
   const surfaceAt = (x, y) => measure.surfaceAt(x, y);
   // The surface under a spot; off its edge, or with points only, the lowest height there is.
   const lowest = Math.min(...sets.flatMap((s) => [s.terrain?.z?.[0], s.box?.min.z]).filter(Number.isFinite));
-  const groundAt = (x, y) => {
+  const heightAt = (x, y) => {
     const heights = sets.filter((s) => s.terrain).flatMap((s) => s.terrain.map.getElevation({ coordinates: new Coordinates(crs, x, y) }).samples.sort((a, b) => a.resolution - b.resolution).slice(0, 1).map((h) => h.elevation));
-    return heights.length ? Math.max(...heights) : Number.isFinite(lowest) ? lowest : null;
+    return heights.length ? Math.max(...heights) : null;
   };
-  const { pivot, bar, go } = setupCamera({ controls, camera: cam, instance, host, home, surfaceAt, groundAt, clearance: 5 / siteDef.vToFt, idle: () => measure.idle() });
-  setupNav3d({ controls, camera: cam, target: host, bar, go, goHome: () => go(home()), MOUSE, TOUCH, beforeTurn: pivot });
+  const groundAt = (x, y) => heightAt(x, y) ?? (Number.isFinite(lowest) ? lowest : null);
+  const { pivot, bar, go, onGround } = setupCamera({ controls, camera: cam, instance, host, home, surfaceAt, groundAt, heightAt, perFoot: [1 / siteDef.hToFt, 1 / siteDef.vToFt], clearance: 5 / siteDef.vToFt,
+    stopTools: () => document.querySelector('.tools [data-tool=none]').click(), idle: () => measure.idle() });
+  setupNav3d({ controls, camera: cam, target: host, bar, go, goHome: () => go(home()), MOUSE, TOUCH, beforeTurn: pivot, onGround });
   instance.view.setControls(controls);
   instance.notifyChange(cam);
   $('info').textContent = sizeText;

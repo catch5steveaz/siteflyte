@@ -256,3 +256,15 @@ body.no-measure #markups-label, body.no-measure #measure-list, body.no-measure #
 /* The hand over the 3D view: open, and closed while dragging. A measuring tool keeps its own cross. */
 .cam-grab canvas { cursor:grab; }
 .cam-grab:active canvas { cursor:grabbing; }
+.cam-picking canvas { cursor:crosshair; }
+.cam-bar button.wide[aria-pressed=true] { background:var(--accent); color:var(--on-accent); }
+/* The 2D map's button to the 3D view. */
+.go-3d { grid-area:map; align-self:end; justify-self:center; z-index:4; margin-bottom:16px; padding:12px 22px; border-radius:8px; background:var(--accent); color:var(--on-accent); font:700 15px system-ui, sans-serif; text-decoration:none; box-shadow:0 4px 16px rgba(0,0,0,.4); }
+.go-3d:not([href]) { background:var(--panel); color:var(--muted); font-weight:600; font-size:13px; padding:8px 14px; }
+.go-3d[hidden] { display:none; }
+.go-3d:focus-visible { outline:3px solid #fff; outline-offset:2px; }
+.cam-spot { position:absolute; left:50%; top:50%; z-index:3; pointer-events:none; }
+.cam-spot i { position:absolute; width:12px; height:12px; margin:-8px 0 0 -8px; border:2px solid #fff; border-radius:50%; box-shadow:0 0 3px #000, inset 0 0 3px #000; }
+.cam-spot span { position:absolute; left:16px; top:-14px; padding:5px 9px; border-radius:5px; background:rgba(20,23,28,.85); color:#fff; font:600 13px system-ui, sans-serif; white-space:nowrap; }
+.cam-spot span:empty, .cam-spot[hidden] { display:none; }
+@media (max-width:700px) { .cam-spot span { left:0; top:16px; transform:translateX(-50%); } }

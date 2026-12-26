@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { deviceOf, keyAction, moveCamera, navHelp } from './nav.js';
+import { deviceOf, keyAction, lookAround, moveCamera, navHelp } from './nav.js';
 
 const key = (k, more = {}) => keyAction({ key: k, ...more });
 const near = (a, b) => a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < 1e-6, `${a} vs ${b}`));
@@ -36,6 +36,14 @@ test('3D turn, tilt and zoom keep the target', () => {
   near(moveCamera(eye, at, { zoom: 1 }).eye, [0, -80, 80]);
 });
 
+test('looking around keeps the camera where it is and turns the same way as going round', () => {
+  for (const a of [{ turn: 1 }, { tilt: 1 }, { turn: -2.5 }]) {
+    const look = lookAround(eye, at, a), round = moveCamera(eye, at, a);
+    near(look.eye, eye);
+    near(look.target.map((v, i) => v - look.eye[i]), round.target.map((v, i) => v - round.eye[i]));
+  }
+});
+
 test('3D rise goes straight up, with what it looks at', () => {
   const up = moveCamera(eye, at, { rise: 1 });
   assert.ok(up.eye[2] > 100 && Math.abs(up.target[2] - up.eye[2] + 100) < 1e-9);
@@ -45,7 +53,7 @@ test('3D rise goes straight up, with what it looks at', () => {
 test('3D tilt stops just past level and short of straight down', () => {
   let c = { eye, target: at };
   for (let i = 0; i < 30; i++) c = moveCamera(c.eye, c.target, { tilt: 1 });
-  assert.ok(c.eye[2] < 0 && c.eye[2] > -25); // looking up a little (camera.js keeps it above ground)
+  assert.ok(c.eye[2] < 0 && c.eye[2] > -100); // looking up (camera.js keeps it above ground)
   for (let i = 0; i < 30; i++) c = moveCamera(c.eye, c.target, { tilt: -1 });
   assert.ok(c.eye[2] > 141 && c.eye[1] < 0);
 });

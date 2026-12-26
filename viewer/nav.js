@@ -72,6 +72,12 @@ function rotateMode(target, words, changed = () => {}) {
   return mode;
 }
 
+/** Turning and tilting on the spot, like turning your head: the camera stays, what it looks at moves. */
+export function lookAround(eye, target, a) {
+  const next = moveCamera(eye, target, a);
+  return { eye: [...eye], target: next.target.map((v, i) => v + eye[i] - next.eye[i]) };
+}
+
 /** The 2D map (OpenLayers). Its own drag to pan and wheel to zoom at the cursor already match. */
 export function setupNav2d(map) {
   const target = map.getTargetElement();
@@ -117,8 +123,8 @@ export function setupNav2d(map) {
   });
 }
 
-// From straight down: 90 degrees is level with the ground, and a little more looks up at a pile.
-export const MAX_TILT = (98 * Math.PI) / 180;
+// From straight down: 90 degrees is level with the ground, and more looks up at a pile.
+export const MAX_TILT = (130 * Math.PI) / 180;
 const LOW = (65 * Math.PI) / 180;
 const tiltOf = (eye, target) => Math.atan2(Math.hypot(eye[0] - target[0], eye[1] - target[1]), eye[2] - target[2]);
 
@@ -161,7 +167,7 @@ export function moveCamera(eye, target, a) {
  * turns and tilts the view round the middle of the screen, marked by a ring; the Rotate / Move
  * switch (or R) makes it slide the view instead. The right button, or Shift, does the other one.
  */
-export function setupNav3d({ controls, camera, target, bar, go, goHome, MOUSE, TOUCH, beforeTurn = () => {} }) {
+export function setupNav3d({ controls, camera, target, bar, go, goHome, MOUSE, TOUCH, beforeTurn = () => {}, onGround = () => false }) {
   // From above, sliding the view goes across the site. Seen from the side, up and down go up and
   // down, and zooming goes straight at the cursor instead of tipping toward the ground.
   const low = () => tiltOf(camera.position.toArray(), controls.target.toArray()) > LOW;
@@ -200,17 +206,31 @@ export function setupNav3d({ controls, camera, target, bar, go, goHome, MOUSE, T
 
   target.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); }, true);
   let fingers = 0;
+  let head = null; // the drag that looks around
+  window.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== head?.id) return;
+    const by = Math.PI / target.clientHeight / TURN;
+    const [dx, dy] = [(e.clientX - head.x) * by, (e.clientY - head.y) * by];
+    [head.x, head.y] = [e.clientX, e.clientY];
+    const at = lookAround(camera.position.toArray(), controls.target.toArray(), { turn: -dx });
+    go(lookAround(at.eye, at.target, { tilt: -dy }));
+  }, true);
   target.addEventListener('pointerdown', (e) => {
     if (e.target.closest('button')) return;
     let turns;
     if (e.pointerType === 'touch') turns = ++fingers === 1 ? rotate : !rotate;
     else turns = e.button === 1 || rotate === ((e.button === 0) !== (e.shiftKey || e.ctrlKey || e.metaKey));
-    if (turns && (fingers < 2)) beforeTurn();
+    // At ground level a drag looks around from where you stand; higher up it swings round a point.
+    const look = turns && fingers < 2 && onGround();
+    controls.enableRotate = !look;
+    if (look) head = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    else if (fingers > 1) head = null;
+    if (turns && fingers < 2 && !look) beforeTurn();
     setPan();
-    ring.hidden = !turns;
+    ring.hidden = !turns || look;
   }, true);
   for (const type of ['pointerup', 'pointercancel'])
-    window.addEventListener(type, (e) => { if (e.pointerType === 'touch') fingers = Math.max(0, fingers - 1); if (!fingers) ring.hidden = true; }, true);
+    window.addEventListener(type, (e) => { if (e.pointerId === head?.id) head = null; if (e.pointerType === 'touch') fingers = Math.max(0, fingers - 1); if (!fingers) ring.hidden = true; }, true);
   // Keys glide for as long as they are held; a tap is one step.
   const down = new Map(); // key code -> { a, done, held }
   let frame = null, last = 0;
@@ -223,7 +243,8 @@ export function setupNav3d({ controls, camera, target, bar, go, goHome, MOUSE, T
       if (part > 0) {
         let [what, v] = Object.entries(k.a)[0];
         if (what === 'pan' && k.arrow && v[1] && tiltOf(at.eye, at.target) > LOW) [what, v] = ['rise', v[1]];
-        at = moveCamera(at.eye, at.target, { [what]: Array.isArray(v) ? v.map((n) => n * part) : v * part });
+        const move = (what === 'turn' || what === 'tilt') && onGround() ? lookAround : moveCamera;
+        at = move(at.eye, at.target, { [what]: Array.isArray(v) ? v.map((n) => n * part) : v * part });
         k.done += part;
       }
       if (!k.held && k.done >= 1) down.delete(code);
@@ -238,7 +259,7 @@ export function setupNav3d({ controls, camera, target, bar, go, goHome, MOUSE, T
     if (a.mode) return set(!rotate);
     if (a.home) return goHome();
     const turns = (k) => k.a.turn || k.a.tilt;
-    if (turns({ a }) && ![...down.values()].some(turns)) beforeTurn();
+    if (turns({ a }) && ![...down.values()].some(turns) && !onGround()) beforeTurn();
     // A Mac never says when a key let go while Command is down, so those are a step at a time.
     const was = down.get(e.code);
     if (was?.held && Object.keys(was.a)[0] === Object.keys(a)[0]) return;
@@ -268,6 +289,8 @@ export function navHelp(device, three) {
       ['Spin and tilt', `${device === 'phone' ? 'Drag with one finger' : press}. Left and right spins, up and down tilts`, ...key(keys.spin)],
       ['Zoom', device === 'mac' ? 'Slide two fingers up or down, or pinch' : zoom, ...key(keys.zoom)],
       ['Move', `Choose “Move” at the bottom, or ${other}. From the side, up and down raise and lower you`, ...key(keys.move)],
+      ['Look around from the ground', 'Zoom in until you are at the ground, then drag up to look up, and left or right to look around. The elevation of what is in the middle is shown'],
+      ['Stand at a pile', 'Click “Stand at a pile” at the bottom, then click the pile. You are put on the ground at its foot, looking up at the peak'],
       ['Go to a pile', `${device === 'phone' ? 'Double-tap' : 'Double-click'} it to bring it to the middle, then spin around it`],
       ['Lost?', '“Reset camera angle” at the bottom puts the angle back. “Whole site” shows everything', ...key(keys.all)],
     ];

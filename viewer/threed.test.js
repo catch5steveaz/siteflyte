@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { threeDState, threeDNote, threeDLink, THREE_D_CONVERTING, THREE_D_FAILED, detailLevel, detailThreshold } from './threed.js';
+import {
+  threeDButton, threeDState, threeDNote, threeDLink, THREE_D_CONVERTING, THREE_D_FAILED, detailLevel, detailThreshold } from './threed.js';
 
 const flight = { dir: '20261117', date: '2026-11-17', layers: ['ortho', 'dsm'] };
 
@@ -40,4 +41,11 @@ test('point cloud detail is normal unless high was chosen', () => {
 test('a flight with an elevation model has its surface to open, whatever became of the rest', () => {
   assert.deepEqual(threeDLink({ ...flight, partial: true }), { text: '3D', title: THREE_D_CONVERTING });
   assert.equal(threeDLink({ ...flight, failed3d: true }).text, '3D');
+});
+
+test('the big 3D button opens anything there is to see, and says why when there is nothing', () => {
+  assert.deepEqual(threeDButton({ layers: ['ortho', 'dsm'], partial: true }), { text: 'Open in 3D', ready: true });
+  assert.equal(threeDButton({ layers: ['ortho', 'pointcloud'] }).ready, true);
+  assert.equal(threeDButton({ layers: ['ortho'], partial: true }).text, '3D is still converting');
+  assert.deepEqual(threeDButton({ layers: ['ortho'] }), { text: 'No 3D: this date has no DSM', ready: false });
 });
