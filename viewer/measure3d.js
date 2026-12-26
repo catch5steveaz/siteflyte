@@ -1,4 +1,4 @@
-// Measuring in the 3D view: Point, Distance, Area and Volume, picked on the point cloud.
+// Measuring in the 3D view: Point, Distance, Area and Volume, picked on the point cloud or the surface.
 //
 // - Points are the point cloud's own coordinates: the site CRS, heights in its vertical units.
 // - Saved markups are the same ones the 2D map shows (portal /markups). A markup made here stores
@@ -230,12 +230,20 @@ export function setupMeasure3d({ instance, site, siteDef, view, sets, flightFile
   }
 
   // ---------- picking
+  /** The solid surface under a mouse event or a point of the view, or null. */
+  function pickSurface(at) {
+    // One surface at a time: in compare each is cut at the divider, and only its drawn side counts.
+    const p = sets.filter((s) => s.terrain?.map.visible)
+      .flatMap((s) => instance.pickObjectsAt(at, { radius: 0, where: [s.terrain.map] })
+        .filter((h) => (s.terrain.map.clippingPlanes ?? []).every((c) => c.distanceToPoint(h.point) >= 0)))
+      .sort((a, b) => a.distance - b.distance)[0]?.point;
+    return p && [p.x, p.y, p.z].every(Number.isFinite) ? [p.x, p.y, p.z] : null;
+  }
   const pickTmp = new Vector3();
   function pickAt(e) {
     const where = sets.filter((s) => s.cloud?.visible).map((s) => s.cloud);
-    if (!where.length) return null;
-    const res = instance.pickObjectsAt(e, { radius: 4, where });
-    if (!res.length) return null;
+    const res = where.length ? instance.pickObjectsAt(e, { radius: 4, where }) : [];
+    if (!res.length) return pickSurface(e);
     // Of the points near the cursor, the one closest to it on screen, then closest to the camera.
     const rect = instance.domElement.getBoundingClientRect();
     const cam = instance.view.camera;
@@ -266,8 +274,8 @@ export function setupMeasure3d({ instance, site, siteDef, view, sets, flightFile
     if (selected && markups.includes(selected)) paint(selected);
     if (t === 'none') return;
     result(t === 'Point'
-      ? 'Click the point cloud to read a point\'s coordinates and elevation.'
-      : 'Click points on the point cloud. Double-click or press Enter to finish; Backspace removes the last point; Esc cancels.');
+      ? 'Click the ground to read a point\'s coordinates and elevation.'
+      : 'Click points on the ground. Double-click or press Enter to finish; Backspace removes the last point; Esc cancels.');
   }
   function cancelDraft() { if (draft) { dispose(draft.obj); draft = null; instance.notifyChange(); } }
   function redrawDraft() {
@@ -451,7 +459,7 @@ export function setupMeasure3d({ instance, site, siteDef, view, sets, flightFile
     if (again && draft) { down = null; lastUp = null; return; }
     down = null;
     const p = pickAt(e);
-    if (p) addPoint(p); else result('No point there: click on the point cloud.');
+    if (p) addPoint(p); else result('No point there: click on the ground.');
   });
   instance.domElement.addEventListener('dblclick', (e) => { if (draft) { e.preventDefault(); finish(); } });
   window.addEventListener('keydown', (e) => {
@@ -735,5 +743,16 @@ export function setupMeasure3d({ instance, site, siteDef, view, sets, flightFile
     renderList();
   })();
 
-  return { markups };
+  return {
+    markups,
+    idle: () => tool === 'none' && !draft,
+    surfaceAt: (x, y) => {
+      const at = new Vector2(x, y);
+      const surface = pickSurface(at);
+      if (surface) return surface;
+      const where = sets.filter((s) => s.cloud?.visible).map((s) => s.cloud);
+      const p = where.length ? instance.pickObjectsAt(at, { radius: 6, where }).sort((a, b) => a.distance - b.distance)[0]?.point : null;
+      return p ? [p.x, p.y, p.z] : null;
+    },
+  };
 }

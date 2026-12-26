@@ -85,6 +85,10 @@ export function formatSize(bytes: number): string {
 const NAME = /^[A-Za-z0-9 _.+()-]{1,200}$/;
 
 const TIFF = /\.tiff?$/i;
+// Virtual Surveyor and Terrain Creator: "….Ei.tif" (or "….ei") is the elevation terrain and
+// "….Ii.tif" (or "….ii") the image terrain. Both are GeoTIFFs.
+const VS_DSM = /(^|[._ -])ei(\.tiff?)?$/i;
+const VS_ORTHO = /(^|[._ -])ii(\.tiff?)?$/i;
 const LAZ = /\.laz$/i;
 // orthomosaic, orthophoto, odm_orthophoto, Pix4Dmapper's transparent_mosaic
 const ORTHO_NAME = /ortho|mosaic/i;
@@ -125,9 +129,9 @@ function rolesOf(files: PickedFile[]): (Role | null)[] {
   const meshes = meshDirs(files);
   const isMesh = (f: PickedFile) => meshes.has(dirOf(f)) && MESH_FILE.test(f.name);
   const rest = files.filter((f) => !isMesh(f));
-  const ortho = new Set(narrow(rest.filter((f) => TIFF.test(f.name) && ORTHO_NAME.test(f.name))));
+  const ortho = new Set(narrow(rest.filter((f) => VS_ORTHO.test(f.name) || (TIFF.test(f.name) && !VS_DSM.test(f.name) && ORTHO_NAME.test(f.name)))));
   const dsm = new Set(
-    narrow(rest.filter((f) => TIFF.test(f.name) && !ortho.has(f) && DSM_NAME.test(f.name))),
+    narrow(rest.filter((f) => !ortho.has(f) && (VS_DSM.test(f.name) || (TIFF.test(f.name) && DSM_NAME.test(f.name))))),
   );
   const lazs = rest.filter((f) => LAZ.test(f.name));
   const named = lazs.filter((f) => CLOUD_NAME.test(f.name) && !NOT_CLOUD.test(f.name));
@@ -144,6 +148,19 @@ function rolesOf(files: PickedFile[]): (Role | null)[] {
             ? "pointcloud"
             : null,
   );
+}
+
+/**
+ * The name a file is sent under. The converter reads a raster by its .tif ending, and names become
+ * part of a storage key, so a Virtual Surveyor ".ei" gets one and other characters become "_".
+ * A mesh keeps its names: its files refer to each other by them.
+ */
+function sentName(role: Role, name: string): string {
+  if (role === "mesh") return name;
+  const tif = (role === "ortho" || role === "dsm") && !TIFF.test(name);
+  return (tif ? `${name}.tif` : name)
+    .replace(/[^A-Za-z0-9 _.+()-]/g, "_")
+    .replace(/\.{2,}/g, ".");
 }
 
 function dateOf(name: string): string | null {
@@ -174,7 +191,7 @@ export function classifyExports(files: PickedFile[]): Classified {
   const roles = rolesOf(files);
   files.forEach((f, source) => {
     const role = roles[source];
-    if (role) found.push({ role, name: f.name, size: f.size, source });
+    if (role) found.push({ role, name: sentName(role, f.name), size: f.size, source });
     else ignored.push(f.name);
   });
   const inputs: Input[] = ORDER.flatMap((r) =>
@@ -197,7 +214,7 @@ export function classifyExports(files: PickedFile[]): Classified {
 
   let error: string | null = null;
   if (!has("ortho") && !meshOnly)
-    error = "No orthomosaic found (a GeoTIFF with \"ortho\" in its name, such as site-orthomosaic.tif).";
+    error = "No orthomosaic found. It is a GeoTIFF with \"ortho\" in its name (site-orthomosaic.tif), or Virtual Surveyor's .Ii file (ortho.Ii.tif).";
   if (!error)
     for (const r of ["ortho", "dsm", "pointcloud"] as const)
       if (inputs.filter((i) => i.role === r).length > 1)

@@ -95,7 +95,7 @@ describe("classifyExports", () => {
       demo.filter((f) => !f.name.includes("orthomosaic")),
     );
     expect(r.error).toBe(
-      "No orthomosaic found (a GeoTIFF with \"ortho\" in its name, such as site-orthomosaic.tif).",
+      "No orthomosaic found. It is a GeoTIFF with \"ortho\" in its name (site-orthomosaic.tif), or Virtual Surveyor's .Ii file (ortho.Ii.tif).",
     );
   });
 
@@ -424,5 +424,34 @@ describe("changedFiles", () => {
 
   it("never lists a file of an upload from before fingerprints", () => {
     expect(changedFiles(job, new Map([[2, "zz"]]))).toEqual([]);
+  });
+});
+
+describe("Virtual Surveyor and Terrain Creator files", () => {
+  const pick = (...names: string[]) =>
+    classifyExports(names.map((name) => ({ name, size: 10, path: `project/${name}` })));
+  const found = (r: ReturnType<typeof pick>) => r.inputs.map((i) => [i.role, i.name]);
+
+  it("takes .Ei.tif as the DSM and .Ii.tif as the orthomosaic, whatever they are called", () => {
+    const r = pick("Plant 4.Ei.tif", "Plant 4.Ii.tif", "Plant 4.vspx", "Plant 4.tcpx");
+    expect(r.error).toBeNull();
+    expect(found(r)).toEqual([["ortho", "Plant 4.Ii.tif"], ["dsm", "Plant 4.Ei.tif"]]);
+    expect(found(pick("dsm.Ei.tif", "ortho.Ii.tif"))).toEqual([["ortho", "ortho.Ii.tif"], ["dsm", "dsm.Ei.tif"]]);
+    expect(found(pick("ortho flight.Ei.tif", "ortho flight.Ii.tif"))).toEqual([
+      ["ortho", "ortho flight.Ii.tif"], ["dsm", "ortho flight.Ei.tif"]]);
+  });
+
+  it("sends a bare .ei or .ii with the .tif ending the converter reads by", () => {
+    expect(found(pick("Yard.ei", "Yard.ii"))).toEqual([["ortho", "Yard.ii.tif"], ["dsm", "Yard.ei.tif"]]);
+  });
+
+  it("replaces characters the portal can't keep, instead of refusing the file", () => {
+    const r = pick("Bob's Pit #2 & Yard.Ii.tif");
+    expect(r.error).toBeNull();
+    expect(r.inputs[0]).toMatchObject({ name: "Bob_s Pit _2 _ Yard.Ii.tif", source: 0 });
+  });
+
+  it("does not take other names for them", () => {
+    expect(found(pick("site-ortho.tif", "Hawaii.tif", "notes.ii.txt"))).toEqual([["ortho", "site-ortho.tif"]]);
   });
 });

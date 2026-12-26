@@ -186,6 +186,8 @@ function NewSite({ companies }: { companies: { id: string; name: string }[] }) {
         <form
           onSubmit={async (e) => {
             e.preventDefault();
+            if (!/^[A-Z0-9]{4}$/.test(code)) return setError("The code is 4 letters or numbers, such as DEMO.");
+            if (name.trim().length < 2) return setError("Type the site's name first.");
             setError(null);
             try {
               await createSite({ data: { code, name, companyId, place } });
@@ -205,14 +207,14 @@ function NewSite({ companies }: { companies: { id: string; name: string }[] }) {
               <TextInput
                 label="Code"
                 value={code}
-                placeholder="DEMO"
+                placeholder="e.g. DEMO"
                 isRequired
                 onChange={(v) => setCode(v.toUpperCase().slice(0, 4))}
               />
               <TextInput
                 label="Site name"
                 value={name}
-                placeholder="Main Street grading"
+                placeholder="e.g. Main Street grading"
                 isRequired
                 onChange={setName}
               />
@@ -220,7 +222,7 @@ function NewSite({ companies }: { companies: { id: string; name: string }[] }) {
               <TextInput
                 label="Location"
                 value={place}
-                placeholder="Buckeye, AZ"
+                placeholder="e.g. Buckeye, AZ"
                 isOptional
                 onChange={setPlace}
               />

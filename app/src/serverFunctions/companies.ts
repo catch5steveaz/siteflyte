@@ -16,7 +16,7 @@ import { ensureUserMiddleware } from "@/server/middleware";
 // Companies and their share links. Signed-in staff manage them, like a site's own share links.
 
 const id = z.object({ id: z.string().uuid() });
-const name = z.object({ name: z.string().trim().min(2).max(80) });
+const name = z.object({ name: z.string().trim().min(2, "Type the company's name first.").max(80, "A company name is at most 80 characters.") });
 
 export const getCompanies = createServerFn()
   .middleware([ensureUserMiddleware])

@@ -17,6 +17,7 @@
   <nav id="timeline" class="timeline" aria-label="Flight dates"></nav>
   <aside class="panel">
     <h2>Layers</h2>
+    <label><input type="checkbox" id="lyr-surface" checked /> 3D surface</label>
     <label><input type="checkbox" id="lyr-pc" checked /> Point cloud</label>
     <label><input type="checkbox" id="lyr-mesh" /> Textured mesh</label>
     <label id="markups-label"><input type="checkbox" id="lyr-markups" checked /> Markups and measurements<span id="markup-count"></span></label>
@@ -24,7 +25,7 @@
     <h2>Point size</h2>
     <input type="range" id="pt-size" min="1" max="6" step="1" value="2" />
     <h2>Detail</h2>
-    <div class="tools" id="pt-detail" title="High loads more of the point cloud, sooner: sharper close up, but more downloading and memory. Phones may struggle.">
+    <div class="tools" id="pt-detail" title="High loads finer parts of the surface and point cloud, sooner: sharper close up, but more downloading and memory. Phones may struggle.">
       <button data-detail="normal" class="on">Normal</button>
       <button data-detail="high">High</button>
     </div>
@@ -53,7 +54,7 @@
     </div>
     <p id="measure-hint" class="hint"></p>
     <ol id="measure-list" class="measure-list" hidden></ol>
-    <div id="result" class="result">Pick a tool, click points on the point cloud, double-click to finish.</div>
+    <div id="result" class="result">Pick a tool, click points on the ground, double-click to finish.</div>
     <section id="handover" hidden></section>
     <h2>Status</h2>
     <div id="status" class="result">Loading…</div>

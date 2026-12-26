@@ -3,8 +3,8 @@
 // "failed3d" when the 3D then fails; both leave the 2D live. The 3D page and the 2D page's 3D
 // link say so instead of looking like a load that failed.
 
-export const THREE_D_CONVERTING = "This date's 3D view is still converting.";
-export const THREE_D_FAILED = 'This date has no 3D view: its conversion failed.';
+export const THREE_D_CONVERTING = "This date's point cloud and mesh are still converting.";
+export const THREE_D_FAILED = 'This date has no point cloud or mesh: their conversion failed.';
 
 /** 'converting', 'failed', or null for a flight whose 3D is as its layers say. */
 export function threeDState(f) {
@@ -22,6 +22,8 @@ export function threeDNote(f) {
 /** The 2D page's link to 3D: its text and hover title for this flight. */
 export function threeDLink(f) {
   const s = threeDState(f);
+  // The surface is made of the 2D files, so it is there whatever became of the rest.
+  if (s && f.layers?.includes('dsm')) return { text: '3D', title: threeDNote(f) };
   if (s === 'converting') return { text: '3D (converting)', title: THREE_D_CONVERTING };
   if (s === 'failed') return { text: '3D (none)', title: THREE_D_FAILED };
   return { text: '3D', title: '' };

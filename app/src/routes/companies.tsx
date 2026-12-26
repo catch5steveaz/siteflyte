@@ -79,6 +79,7 @@ function Companies() {
         <form
           onSubmit={async (e) => {
             e.preventDefault();
+            if (name.trim().length < 2) return setError("Type the company's name in the box first.");
             setError(null);
             try {
               await createCompany({ data: { name } });
@@ -96,7 +97,7 @@ function Companies() {
               <TextInput
                 label="Company name"
                 value={name}
-                placeholder="GFT Ready Mix"
+                placeholder="Type a name, e.g. GFT Ready Mix"
                 isRequired
                 onChange={setName}
               />
@@ -358,7 +359,7 @@ function CompanyBlock({ company }: { company: Company }) {
               <TextInput
                 label="Who it's for"
                 value={label}
-                placeholder="Plant managers"
+                placeholder="e.g. Plant managers"
                 isRequired
                 onChange={setLabel}
               />

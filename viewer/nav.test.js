@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { keyAction, moveCamera } from './nav.js';
+import { deviceOf, keyAction, moveCamera, navHelp } from './nav.js';
 
 const key = (k, more = {}) => keyAction({ key: k, ...more });
 const near = (a, b) => a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < 1e-6, `${a} vs ${b}`));
@@ -42,4 +42,15 @@ test('3D tilt never goes under the ground or past straight down', () => {
   assert.ok(c.eye[2] > 0);
   for (let i = 0; i < 30; i++) c = moveCamera(c.eye, c.target, { tilt: -1 });
   assert.ok(c.eye[2] > 141 && c.eye[1] < 0);
+});
+
+test('directions open on this device, and only 3D talks about tilting and piles', () => {
+  assert.equal(deviceOf({ touch: false, platform: 'macOS' }), 'mac');
+  assert.equal(deviceOf({ touch: false, platform: 'MacIntel' }), 'mac');
+  assert.equal(deviceOf({ touch: false, platform: 'Win32' }), 'windows');
+  assert.equal(deviceOf({ touch: true, platform: 'iPhone' }), 'phone');
+  for (const d of ['mac', 'windows', 'phone']) {
+    assert.match(JSON.stringify(navHelp(d, true)), /pile.*Reset camera angle/);
+    assert.doesNotMatch(JSON.stringify(navHelp(d, false)), /pile|tilt|Reset/);
+  }
 });

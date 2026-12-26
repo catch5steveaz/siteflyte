@@ -1,9 +1,10 @@
 // Moving around the maps the way Virtual Surveyor does, so pilots who work in it feel at home:
 //   drag                      pan                 arrow keys            pan
 //   scroll wheel              zoom at the cursor  + and -               zoom at the center
-//   hold the wheel and drag   turn (and tilt)     Shift + arrow keys    turn (and tilt)
+//   hold the wheel and drag   turn                Shift + ← →           turn
 //   R                         turn with a plain drag, for a mouse or trackpad with no wheel
-// The 2D map looks straight down, so it turns but does not tilt. The directions in the side panel
+// The 2D map looks straight down, so it turns but does not tilt. The 3D view is for looking at things
+// from all sides, so there a plain drag spins and tilts (setupNav3d). The directions in the side panel
 // (setupNavHelp) say the same in words.
 import Rotate from 'ol/control/Rotate.js';
 
@@ -126,16 +127,53 @@ export function moveCamera(eye, target, a) {
   return { eye: [target[0] + dx, target[1] + dy, target[2] + dz], target: [...target] };
 }
 
-/** The 3D view: `controls` is three.js's MapControls, `MOUSE` its button actions. */
-export function setupNav3d({ controls, camera, target, MOUSE }) {
+/**
+ * The 3D view: `controls` is three.js's MapControls, `MOUSE` and `TOUCH` its actions. A plain drag
+ * turns and tilts the view round the middle of the screen, marked by a ring; the Rotate / Move
+ * switch (or R) makes it slide the view instead. The right button, or Shift, does the other one.
+ */
+export function setupNav3d({ controls, camera, target, bar, MOUSE, TOUCH, beforeTurn = () => {} }) {
+  let turning = false; // one pivot per run of key presses
+  window.addEventListener('keyup', () => { turning = false; });
   controls.zoomToCursor = true;
-  controls.mouseButtons = { LEFT: MOUSE.PAN, MIDDLE: MOUSE.ROTATE, RIGHT: MOUSE.ROTATE };
-  const mode = rotateMode(target, 'Drag to turn and tilt the view. Press R or Esc when done.', (on) => {
-    controls.mouseButtons.LEFT = on ? MOUSE.ROTATE : MOUSE.PAN;
-  });
+
+  const ring = document.createElement('div');
+  ring.className = 'cam-ring';
+  ring.hidden = true;
+  target.append(ring);
+
+  const group = document.createElement('div');
+  group.className = 'cam-modes';
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-label', 'What a drag does');
+  let rotate = true;
+  const set = (on) => {
+    rotate = on;
+    const [a, b] = on ? [MOUSE.ROTATE, MOUSE.PAN] : [MOUSE.PAN, MOUSE.ROTATE];
+    controls.mouseButtons = { LEFT: a, MIDDLE: MOUSE.ROTATE, RIGHT: b };
+    controls.touches = on ? { ONE: TOUCH.ROTATE, TWO: TOUCH.DOLLY_PAN } : { ONE: TOUCH.PAN, TWO: TOUCH.DOLLY_ROTATE };
+    [...group.children].forEach((el, i) => el.setAttribute('aria-pressed', String((i === 0) === on)));
+  };
+  for (const [name, on, title] of [['Rotate', true, 'A drag spins and tilts the view'], ['Move', false, 'A drag slides the view across the site']])
+    group.append(Object.assign(document.createElement('button'), { type: 'button', textContent: name, title, onclick: () => set(on) }));
+  set(true);
+  bar.prepend(group);
+
   target.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); }, true);
+  let fingers = 0;
+  target.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('button')) return;
+    let turns;
+    if (e.pointerType === 'touch') turns = ++fingers === 1 ? rotate : !rotate;
+    else turns = e.button === 1 || rotate === ((e.button === 0) !== (e.shiftKey || e.ctrlKey || e.metaKey));
+    if (turns && (fingers < 2)) beforeTurn();
+    ring.hidden = !turns;
+  }, true);
+  for (const type of ['pointerup', 'pointercancel'])
+    window.addEventListener(type, (e) => { if (e.pointerType === 'touch') fingers = Math.max(0, fingers - 1); if (!fingers) ring.hidden = true; }, true);
   onKeys((a) => {
-    if (a.mode) return mode.set(!mode.on);
+    if (a.mode) return set(!rotate);
+    if ((a.turn || a.tilt) && !turning) { beforeTurn(); turning = true; }
     const next = moveCamera(camera.position.toArray(), controls.target.toArray(), a);
     camera.position.fromArray(next.eye);
     controls.target.fromArray(next.target);
@@ -143,45 +181,59 @@ export function setupNav3d({ controls, camera, target, MOUSE }) {
   });
 }
 
-const MOUSE_HELP = (three) => [
-  ['Move', 'Hold the left button and drag', 'Arrow keys'],
-  ['Zoom', 'Scroll forward to zoom in, back to zoom out', '+ and −'],
-  [three ? 'Turn and tilt' : 'Turn', `Hold the scroll wheel down and drag${three ? '' : ' left or right'}`, three ? 'Shift + arrow keys' : 'Shift + ← →'],
-  ['No scroll wheel?', `Press R, then drag to turn${three ? ' and tilt' : ''}. Press R again to stop`],
-];
-const TOUCH_HELP = (three) => [
-  ['Move', 'Drag with one finger'],
-  ['Zoom', 'Pinch with two fingers'],
-  three ? ['Turn and tilt', 'Slide two fingers together'] : ['Turn', 'Twist two fingers'],
-];
+/** The directions for each kind of device: [what, how, keys]. */
+export function navHelp(device, three) {
+  const press = device === 'mac' ? 'Press the trackpad and drag' : 'Hold the left mouse button and drag';
+  const zoom = {
+    phone: 'Pinch with two fingers',
+    mac: 'Spread two fingers to zoom in, pinch to zoom out',
+    windows: 'Scroll forward to zoom in, back to zoom out. Touchpad: spread or pinch two fingers',
+  }[device];
+  const key = (k) => (device === 'phone' ? [] : [k]);
+  if (three) {
+    const other = device === 'phone' ? 'slide two fingers together' : device === 'mac' ? 'hold Shift while you drag' : 'drag with the right button';
+    return [
+      ['Spin and tilt', `${device === 'phone' ? 'Drag with one finger' : press}. Left and right spins, up and down tilts`, ...key('Shift + arrow keys')],
+      ['Zoom', zoom, ...key('+ and −')],
+      ['Move', `Choose “Move” at the bottom, or ${other}`, ...key('Arrow keys')],
+      ['Go to a pile', `${device === 'phone' ? 'Double-tap' : 'Double-click'} it to bring it to the middle, then spin around it`],
+      ['Lost?', '“Reset camera angle” at the bottom puts the angle back. “Whole site” shows everything'],
+    ];
+  }
+  return [
+    ['Move', device === 'phone' ? 'Drag with one finger' : press, ...key('Arrow keys')],
+    ['Zoom', zoom, ...key('+ and −')],
+    ['Turn', { phone: 'Twist two fingers', mac: 'Press R, then press and drag left or right. Press R again to stop', windows: 'Hold the scroll wheel down and drag left or right. Touchpad: press R, then drag' }[device], ...key('Shift + ← →')],
+  ];
+}
+
+/** Which directions to open on: this device's own. */
+export const deviceOf = ({ touch, platform }) => (touch ? 'phone' : /mac/i.test(platform) ? 'mac' : 'windows');
 
 /** The directions at the top of the side panel. Open until the person closes them; remembered. */
 export function setupNavHelp(panel, three) {
   const KEY = 'topflight-nav-help';
-  const box = document.createElement('details');
-  box.className = 'nav-help';
+  const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
   let saved = null;
   try { saved = localStorage.getItem(KEY); } catch {}
-  box.open = saved !== 'closed';
-  const title = document.createElement('summary');
-  title.textContent = 'How to navigate';
-  const list = document.createElement('dl');
-  for (const [what, how, keys] of (matchMedia('(pointer: coarse)').matches ? TOUCH_HELP : MOUSE_HELP)(three)) {
-    const dt = document.createElement('dt'), dd = document.createElement('dd');
-    dt.textContent = what;
-    dd.textContent = how;
-    if (keys) {
-      const k = document.createElement('span');
-      k.textContent = `Keyboard: ${keys}`;
-      dd.append(k);
-    }
-    list.append(dt, dd);
+  const body = el('div');
+  const tabs = el('div', { className: 'nav-tabs' });
+  tabs.setAttribute('role', 'group');
+  tabs.setAttribute('aria-label', 'Directions for');
+  const show = (device) => {
+    for (const b of tabs.children) b.setAttribute('aria-pressed', String(b.dataset.device === device));
+    const list = el('dl');
+    for (const [what, how, keys] of navHelp(device, three))
+      list.append(el('dt', { textContent: what }), el('dd', { textContent: how }, ...(keys ? [el('span', { textContent: `Keyboard: ${keys}` })] : [])));
+    body.replaceChildren(list, el('p', { textContent: three ? 'The round N button at the top left faces north again.' : 'Turned the map? Click the arrow at the map’s top left to put north up again.' }));
+  };
+  for (const [device, name] of [['mac', 'MacBook'], ['windows', 'Windows'], ['phone', 'Phone']]) {
+    const b = el('button', { type: 'button', textContent: name, onclick: () => show(device) });
+    b.dataset.device = device;
+    tabs.append(b);
   }
-  if (!three) {
-    const p = document.createElement('p');
-    p.textContent = 'Turned the map? Click the arrow at the map’s top left to put north up again.';
-    box.append(title, list, p);
-  } else box.append(title, list);
+  show(deviceOf({ touch: matchMedia('(pointer: coarse)').matches, platform: navigator.userAgentData?.platform ?? navigator.platform ?? '' }));
+  const box = el('details', { className: 'nav-help', open: saved !== 'closed' }, el('summary', { textContent: 'How to navigate' }), tabs, body);
   box.ontoggle = () => { try { localStorage.setItem(KEY, box.open ? 'open' : 'closed'); } catch {} };
   panel.prepend(box);
 }

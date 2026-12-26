@@ -134,16 +134,21 @@ function Guide() {
             <li>
               Orthomosaic, GeoTIFF, with <code>ortho</code> or{" "}
               <code>mosaic</code> in its name (<code>…-orthomosaic.tiff</code>,{" "}
-              <code>…-orthophoto.tif</code>), as one whole file, not tiles
+              <code>…-orthophoto.tif</code>), as one whole file, not tiles.
+              Virtual Surveyor&apos;s <code>.Ii.tif</code> or <code>.ii</code>{" "}
+              file works as it is
             </li>
             <li>
               DSM, GeoTIFF, with <code>dsm</code>, <code>dem</code> or{" "}
-              <code>elevation</code> in its name: elevation coloring and volumes
+              <code>elevation</code> in its name: elevation coloring, volumes and
+              the solid 3D surface. Virtual Surveyor&apos;s <code>.Ei.tif</code>{" "}
+              or <code>.ei</code> file works as it is
             </li>
             <li>
               Dense point cloud, LAZ (not LAS), with <code>dense</code> or{" "}
               <code>point cloud</code> in its name, or the only{" "}
-              <code>.laz</code> file you pick: the 3D view
+              <code>.laz</code> file you pick: the 3D points (optional; the
+              orthomosaic and DSM are enough for a 3D view)
             </li>
             <li>
               3D mesh, OBJ, with its textures and an <code>offset.xyz</code>{" "}

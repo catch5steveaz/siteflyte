@@ -1,5 +1,7 @@
-import { Vector3, Plane, MOUSE } from 'three';
+import { Vector3, Plane, MOUSE, TOUCH } from 'three';
 import { setupNav3d, setupNavHelp } from './nav.js';
+import { setupCamera, wholeView } from './camera.js';
+import { addTerrain, surfaceThreshold } from './terrain.js';
 import { MapControls } from 'three/examples/jsm/controls/MapControls.js';
 import Instance from '@giro3d/giro3d/core/Instance.js';
 import CoordinateSystem from '@giro3d/giro3d/core/geographic/CoordinateSystem.js';
@@ -44,7 +46,7 @@ const view = parseView(site);
 // One flight, or two in compare (flight 1 left/top, flight 2 right/bottom of the divider).
 const flights = view.compare ? [view.a, view.b] : [view.flight];
 const has = (f, layer) => (f.layers ?? []).includes(layer);
-// Compare shows point clouds only. One textured mesh can take 1.5 GB or more of the browser's
+// Compare shows surfaces and point clouds only. One textured mesh can take 1.5 GB or more of the browser's
 // memory (meshcache.js); two at once would stall on their coarsest tiles or close the tab.
 const showsMesh = (f) => has(f, 'mesh') && !view.compare;
 
@@ -62,7 +64,7 @@ setupComparePanel($('compare'), site, view, go);
 if (!$('compare').hidden && site.flights.some((f) => has(f, 'mesh'))) {
   const note = document.createElement('p');
   note.className = 'hint';
-  note.textContent = 'Compare uses the point cloud only. The textured mesh is turned off while two dates are open.';
+  note.textContent = 'The textured mesh is turned off while two dates are open.';
   $('compare').append(note);
 }
 renderHandoverPanel($('handover'), site, view.flight, view.compare);
@@ -105,11 +107,18 @@ setLazPerfPath(DECODERS.lazPerf);
 const t0 = performance.now();
 let detail = 'normal';
 try { detail = detailLevel(localStorage.getItem(DETAIL_KEY)); } catch {}
+if (flights.every((f) => has(f, 'dsm') && has(f, 'ortho'))) $('lyr-pc').checked = false;
 const sets = flights.map((f, i) => {
-  const set = { f, cloud: null, mesh: null, box: null };
+  const set = { f, cloud: null, mesh: null, box: null, terrain: null };
+  // The solid surface comes first where there is an elevation model; the points are then a click away.
+  if (has(f, 'dsm') && has(f, 'ortho')) {
+    set.surface = addTerrain({ instance, crs, siteDef, flight: f, flightFile, detail, visible: $('lyr-surface').checked, clippingPlanes: clipFor(i) })
+      .then((t) => { t.map.visible = $('lyr-surface').checked; set.terrain = t; instance.notifyChange(t.map); return set; });
+  }
   if (has(f, 'pointcloud')) {
     set.cloud = new PointCloud({ source: new COPCSource({ url: `${location.origin}${flightFile(f, 'pointcloud.copc.laz')}` }) });
     set.cloud.pointSize = 2;
+    set.cloud.visible = $('lyr-pc').checked;
     set.cloud.clippingPlanes = clipFor(i);
     set.ready = instance.add(set.cloud).then(() => {
       // Only once added: Giro3D's setter tells the instance, which a new cloud doesn't have yet.
@@ -149,41 +158,61 @@ const markLayer = (id, layer) => {
   if (none.length === sets.length) { $(id).disabled = true; $(id).parentElement.append(' (not available)'); }
   else if (none.length) $(id).parentElement.append(` (not on ${none.join(', ')})`);
 };
+markLayer('lyr-surface', 'dsm');
 markLayer('lyr-pc', 'pointcloud');
 if (view.compare) { $('lyr-mesh').disabled = true; $('lyr-mesh').parentElement.append(' (off while comparing)'); }
 else markLayer('lyr-mesh', 'mesh');
 
-// Camera: frame the first point cloud that loads.
-let framed = false;
-Promise.allSettled(sets.map((s) => s.ready)).then((res) => {
-  const lines = res.map((r, i) => (r.status === 'rejected' ? `${label(sets[i])}: failed (${r.reason?.message})` :
-    sets[i].cloud ? `${label(sets[i])}: point cloud ready` : `${label(sets[i])}: ${threeDNote(sets[i].f) ?? 'no point cloud'}`));
-  status(`${lines.join('\n')}\n${Math.round(performance.now() - t0)} ms`);
-  res.forEach((r) => r.status === 'rejected' && console.error(r.reason));
-});
+// Camera: frame the first surface or point cloud that loads.
+let framed = false, home = null;
+const named = (s, what) => `${label(s)}: ${what}`;
+Promise.all(sets.map(async (s) => {
+  const lines = [];
+  if (s.surface) lines.push(await s.surface.then(() => named(s, '3D surface ready'), (e) => { console.error('surface', s.f.dir, e); return named(s, '3D surface failed to load. Reload the page to try again.'); }));
+  if (s.cloud) lines.push(await s.ready.then(() => named(s, 'point cloud ready'), (e) => { console.error(e); return named(s, `point cloud failed: ${e?.message ?? e}`); }));
+  const note = threeDNote(s.f);
+  if (note) lines.push(named(s, note));
+  return lines;
+})).then((all) => { if (all.flat().length) status(all.flat().join('\n')); });
+function frame(box, z, sizeText) {
+  if (framed) return;
+  framed = true;
+  const cam = instance.view.camera;
+  const host = $('view');
+  home = () => wholeView(box, z, cam.fov, host.clientWidth / Math.max(1, host.clientHeight));
+  const start = home();
+  cam.position.fromArray(start.eye);
+  cam.lookAt(...start.target);
+  const controls = new MapControls(cam, instance.domElement);
+  controls.target.fromArray(start.target);
+  controls.enableDamping = true;
+  controls.maxPolarAngle = Math.PI / 2 - 0.02; // never under the ground
+  const surfaceAt = (x, y) => measure.surfaceAt(x, y);
+  const { pivot, bar } = setupCamera({ controls, camera: cam, instance, host, home, surfaceAt, idle: () => measure.idle() });
+  setupNav3d({ controls, camera: cam, target: host, bar, MOUSE, TOUCH, beforeTurn: pivot });
+  instance.view.setControls(controls);
+  instance.notifyChange(cam);
+  $('info').textContent = sizeText;
+}
+const inFt = (v, k, d = 0) => (v * k).toFixed(d);
 for (const s of sets) {
-  s.ready.then(() => {
-    if (framed || !s.box) return;
-    framed = true;
-    const box = s.box;
-    const center = box.getCenter(new Vector3());
-    const size = box.getSize(new Vector3());
-    const cam = instance.view.camera;
-    cam.position.set(center.x - size.x * 0.6, center.y - size.y * 0.9, center.z + Math.max(size.x, size.y) * 0.7);
-    cam.lookAt(center);
-    const controls = new MapControls(cam, instance.domElement);
-    controls.target.copy(center);
-    controls.enableDamping = true;
-    setupNav3d({ controls, camera: cam, target: document.getElementById('view'), MOUSE });
-    instance.view.setControls(controls);
-    instance.notifyChange(instance.view.camera);
-    $('info').textContent = `Box ${(size.x * siteDef.hToFt).toFixed(0)} × ${(size.y * siteDef.hToFt).toFixed(0)} × ${(size.z * siteDef.vToFt).toFixed(1)} ft`;
+  s.surface?.then(() => {
+    const { extent: [w, so, e, n], z } = s.terrain;
+    frame([w, so, e, n], z ? (z[0] + z[1]) / 2 : 0, `Surface ${inFt(e - w, siteDef.hToFt)} × ${inFt(n - so, siteDef.hToFt)} ft`);
+  }).catch(() => {});
+  // A flight with a surface is framed by it; without one (or if it fails), by its points.
+  s.ready.then(async () => {
+    if (!s.box) return;
+    await s.surface?.catch(() => {});
+    const c = s.box.getCenter(new Vector3()), z = s.box.getSize(new Vector3());
+    frame([s.box.min.x, s.box.min.y, s.box.max.x, s.box.max.y], c.z, `Box ${inFt(z.x, siteDef.hToFt)} × ${inFt(z.y, siteDef.hToFt)} × ${inFt(z.z, siteDef.vToFt, 1)} ft`);
   }).catch(() => {});
 }
 // A date whose 3D is still converting, or failed, says so rather than looking broken.
-if (!sets.some((s) => s.cloud)) status((!view.compare && threeDNote(view.flight)) || 'No 3D data for this date yet.');
+if (!sets.some((s) => s.cloud || s.surface)) status((!view.compare && threeDNote(view.flight)) || 'No 3D data for this date yet. It needs an elevation model (DSM) or a point cloud.');
 
 const each = (fn) => sets.forEach((s) => fn(s));
+$('lyr-surface').onchange = (e) => each((s) => { if (s.terrain) { s.terrain.map.visible = e.target.checked; instance.notifyChange(s.terrain.map); } });
 $('lyr-pc').onchange = (e) => each((s) => { if (s.cloud) { s.cloud.visible = e.target.checked; instance.notifyChange(s.cloud); } });
 $('lyr-mesh').onchange = (e) => each((s) => { if (s.mesh) { s.mesh.visible = e.target.checked; instance.notifyChange(s.mesh); } });
 const showDetail = () => document.querySelectorAll('#pt-detail button').forEach((b) => b.classList.toggle('on', b.dataset.detail === detail));
@@ -194,13 +223,13 @@ document.querySelectorAll('#pt-detail button').forEach((b) => {
     try { localStorage.setItem(DETAIL_KEY, detail); } catch {}
     showDetail();
     // A cloud still being added takes the new level when it is (set.ready above).
-    each((s) => { if (s.cloud && s.added) s.cloud.subdivisionThreshold = detailThreshold(detail); });
+    each((s) => { if (s.cloud && s.added) s.cloud.subdivisionThreshold = detailThreshold(detail); if (s.terrain) { s.terrain.map.subdivisionThreshold = surfaceThreshold(detail); instance.notifyChange(s.terrain.map); } });
   };
 });
 $('pt-size').oninput = (e) => each((s) => { if (s.cloud) { s.cloud.pointSize = Number(e.target.value); instance.notifyChange(s.cloud); } });
 
 setInterval(() => {
-  const loading = sets.filter((s) => s.cloud?.loading);
+  const loading = sets.filter((s) => s.cloud?.visible && s.cloud.loading);
   if (loading.length) $('info').textContent = loading.map((s) => `${label(s)} ${(s.cloud.progress * 100).toFixed(0)}%`).join(' · ');
 }, 500);
 
