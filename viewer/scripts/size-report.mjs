@@ -3,7 +3,8 @@
 // Prints every JS and CSS file with its raw and gzip size, then each page's initial load (the HTML's
 // entry script, its static imports, module preloads and stylesheets; lazy chunks are not counted).
 // Exits 1 when an entry chunk or a page's initial load is over its budget below.
-// Budgets are about 15% above the sizes measured on 2026-12-12 (SIZE.md). Raise them on purpose.
+// Budgets are about 15% above the sizes measured on 2026-12-12 (SIZE.md), but for the 3D page's initial
+// load, raised on 2026-12-25 for the 3D surface. Raise them on purpose.
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { join, relative, posix } from 'node:path';
@@ -18,7 +19,7 @@ const ENTRY_BUDGET = {
 // Everything a page loads before it runs (bytes).
 const INITIAL_BUDGET = {
   'map.html': { raw: 1150 * KB, gzip: 375 * KB },
-  '3d.html': { raw: 2460 * KB, gzip: 745 * KB },
+  '3d.html': { raw: 2750 * KB, gzip: 850 * KB },
 };
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));

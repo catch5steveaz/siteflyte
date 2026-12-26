@@ -22,6 +22,10 @@ Set about 15% above the numbers above, at the top of `scripts/size-report.mjs`:
 | Page | Entry raw | Entry gzip | Initial raw | Initial gzip |
 |---|---|---|---|---|
 | map.html | 820 kB | 260 kB | 1150 kB | 375 kB |
-| 3d.html | 2140 kB | 635 kB | 2460 kB | 745 kB |
+| 3d.html | 2140 kB | 635 kB | 2750 kB | 850 kB |
+
+The 3D page's initial load was raised on 2026-12-25 from 2460 / 745 kB: the 3D surface (orthomosaic over
+elevation model) brought in Giro3D's map and GeoTIFF code, and the page now measures 2555.0 kB (792.6 kB
+gzip). It is needed as soon as the page opens, so loading it later would save nothing.
 
 `npm run size` exits 1 when one is exceeded. Raise a budget on purpose, and update this file.
