@@ -8,6 +8,7 @@ import OSM from 'ol/source/OSM.js';
 import XYZ from 'ol/source/XYZ.js';
 import GeoTIFF from 'ol/source/GeoTIFF.js';
 import VectorSource from 'ol/source/Vector.js';
+import { defaults as defaultInteractions } from 'ol/interaction/defaults.js';
 import Draw from 'ol/interaction/Draw.js';
 import Modify from 'ol/interaction/Modify.js';
 import Collection from 'ol/Collection.js';
@@ -33,6 +34,7 @@ import { setupOverlays } from './overlays.js';
 import { showProjectPoints } from './drawinglayer.js';
 import { NO_FLIGHTS, flightWasUpdated, FLIGHT_UPDATED } from './flightfiles.js';
 import { threeDLink } from './threed.js';
+import { setupNav2d, setupNavHelp } from './nav.js';
 import { setupMarkupLayer, HIDDEN_NOTE } from './markuplayer.js';
 
 const $ = (id) => document.getElementById(id);
@@ -245,8 +247,15 @@ const map = new Map({
   target: 'map',
   layers: [base, baseLabels, ortho, orthoB, dsm, dsmB, change, measures],
   controls: [new ScaleLine({ units: 'us' }), new Attribution({ collapsible: true })],
+  // OpenLayers' own default waits for the map to be clicked first (it has a tabindex): drag and
+  // scroll work at once here.
+  interactions: defaultInteractions(),
   view: new View({ center: [0, 0], zoom: 2, maxZoom: 24 }),
 });
+
+// The same mouse and keys as Virtual Surveyor, with directions in the side panel.
+setupNav2d(map);
+setupNavHelp(document.querySelector('.panel'), false);
 
 // Drone photos and 360° panoramas: pins for the shown flight; click one to open it.
 const panos = setupPanoramas({

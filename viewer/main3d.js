@@ -1,4 +1,5 @@
-import { Vector3, Plane } from 'three';
+import { Vector3, Plane, MOUSE } from 'three';
+import { setupNav3d, setupNavHelp } from './nav.js';
 import { MapControls } from 'three/examples/jsm/controls/MapControls.js';
 import Instance from '@giro3d/giro3d/core/Instance.js';
 import CoordinateSystem from '@giro3d/giro3d/core/geographic/CoordinateSystem.js';
@@ -173,6 +174,7 @@ for (const s of sets) {
     const controls = new MapControls(cam, instance.domElement);
     controls.target.copy(center);
     controls.enableDamping = true;
+    setupNav3d({ controls, camera: cam, target: document.getElementById('view'), MOUSE });
     instance.view.setControls(controls);
     instance.notifyChange(instance.view.camera);
     $('info').textContent = `Box ${(size.x * siteDef.hToFt).toFixed(0)} × ${(size.y * siteDef.hToFt).toFixed(0)} × ${(size.z * siteDef.vToFt).toFixed(1)} ft`;
@@ -201,6 +203,8 @@ setInterval(() => {
   const loading = sets.filter((s) => s.cloud?.loading);
   if (loading.length) $('info').textContent = loading.map((s) => `${label(s)} ${(s.cloud.progress * 100).toFixed(0)}%`).join(' · ');
 }, 500);
+
+setupNavHelp(document.querySelector('.panel'), true);
 
 // Measuring: picks on the point cloud. Saved markups are the same ones the 2D map shows.
 const measure = setupMeasure3d({ instance, site, siteDef, view, sets, flightFile, dataBase: DATA_BASE, $ });

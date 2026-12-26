@@ -499,6 +499,12 @@ function Guide() {
               between two dates.
             </li>
             <li>
+              Moving around works like Virtual Surveyor: drag to move, scroll
+              to zoom at the cursor, hold the scroll wheel and drag to turn (and
+              tilt in 3D). <UI>How to navigate</UI> at the top of the side panel
+              tells your client the same.
+            </li>
+            <li>
               Measuring: distance, area and volume (in ft, acres and yd³), and a
               side-by-side swipe comparing two dates.
             </li>
