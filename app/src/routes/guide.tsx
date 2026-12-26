@@ -313,8 +313,9 @@ function Guide() {
             Add these on a date's page. Each one is pinned on the map where it
             was taken and filed under that date, whatever day the camera
             recorded. A date can hold them before its flight is uploaded;
-            clients see the date, and what is filed under it, once it has a
-            flight. To move one to another date, use <UI>move to</UI> under its
+            clients see the date on the map once it has a flight. Photos show on
+            the <UI>Photos &amp; issues</UI> page as soon as they are uploaded,
+            flight or not. To move one to another date, use <UI>move to</UI> under its
             name.
           </p>
           <ul className={list}>
@@ -342,8 +343,33 @@ function Guide() {
           </Note>
         </Section>
 
+        <section id="issues" className="space-y-3">
+          <H2 n={6}>Marking issues on photos</H2>
+          <ol className={steps}>
+            <li>
+              Open <UI>Photos &amp; issues</UI> from the site's Manage page or
+              the map, then click a photo or its pin.
+            </li>
+            <li>
+              Click <UI>Mark an issue</UI> and drag a box around the problem.
+              Pick a severity from 1 (minor) to 5 (critical), describe it, and
+              click <UI>Save issue</UI>.
+            </li>
+            <li>
+              Pins and previews take the color of the worst issue on the photo.{" "}
+              <UI>Issue report</UI> lists every issue, worst first, to print or
+              save as a PDF.
+            </li>
+          </ol>
+          <p>
+            Share links follow the markup rules: "Public" links show the photos
+            without issues, "View only" links show the issues, and "Can mark up"
+            links can add their own.
+          </p>
+        </section>
+
         <Section>
-          <H2 n={6}>Plans</H2>
+          <H2 n={7}>Plans</H2>
           <ol className={steps}>
             <li>
               Under <UI>Plan overlays</UI>, click <UI>Add a plan</UI>: a PDF
@@ -365,7 +391,7 @@ function Guide() {
         </Section>
 
         <section id="dxf" className="space-y-3">
-          <H2 n={7}>Design drawings (DXF) and project coordinates</H2>
+          <H2 n={8}>Design drawings (DXF) and project coordinates</H2>
           <p>
             Under <UI>Plan overlays</UI>, <UI>Add a plan</UI> also takes a
             DXF. The drawing is read in your browser and drawn on the map as
@@ -403,7 +429,7 @@ function Guide() {
         </section>
 
         <Section>
-          <H2 n={8}>Giving a client access</H2>
+          <H2 n={9}>Giving a client access</H2>
           <p>
             Clients don't sign in. You send them a <UI>share link</UI>. Under{" "}
             <UI>Share links</UI>:
@@ -462,7 +488,7 @@ function Guide() {
         </Section>
 
         <Section>
-          <H2 n={9}>What your client sees</H2>
+          <H2 n={10}>What your client sees</H2>
           <ul className={list}>
             <li>
               The site map with the orthomosaic over a satellite or topo
@@ -494,7 +520,7 @@ function Guide() {
         </Section>
 
         <Section>
-          <H2 n={10}>When something goes wrong</H2>
+          <H2 n={11}>When something goes wrong</H2>
           <ul className={list}>
             <li>
               <UI>A conversion fails:</UI> the date's page shows the reason in

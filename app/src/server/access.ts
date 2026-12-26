@@ -13,6 +13,7 @@ import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import * as schema from "@/db/schema";
 import type { AppUser } from "./session";
+import { orgName as companyName } from "./settings";
 
 type Env = { DB: D1Database };
 
@@ -22,7 +23,7 @@ export function isOwner(user: Pick<AppUser, "role">): boolean {
 
 /** Name a signed-in person's markups are signed with: the organization, never an email. */
 export function markupBy(orgName: string | undefined): string {
-  return orgName?.trim() || "Top Flight Aerial";
+  return companyName(orgName);
 }
 
 export type SiteAccess = { open: boolean; manage: boolean };

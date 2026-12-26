@@ -34,6 +34,13 @@ type Env = {
   SOURCE_URL?: string;
 };
 
+/** This company's name: used where ORG_NAME is not set, or still says what a new copy starts with. */
+export const COMPANY = "Top Flight Aerial";
+export const orgName = (v: string | undefined): string => {
+  const name = (v ?? "").trim();
+  return name === "" || name === "SiteFlyte" ? COMPANY : name;
+};
+
 const MAX = 200;
 const text = (v: unknown): string =>
   typeof v === "string" ? v.trim().slice(0, MAX) : "";
@@ -55,7 +62,7 @@ export function sourceUrl(env: Pick<Env, "SOURCE_URL">): string {
 export function viewerSettings(env: Env): ViewerSettings {
   const key = typeof env.ESRI_KEY === "string" ? env.ESRI_KEY.trim() : "";
   return {
-    org: text(env.ORG_NAME) || "Top Flight Aerial",
+    org: text(orgName(text(env.ORG_NAME))),
     contact: {
       name: text(env.CONTACT_NAME),
       phone: text(env.CONTACT_PHONE),

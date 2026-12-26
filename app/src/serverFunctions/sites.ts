@@ -221,7 +221,7 @@ export const purgeDeletedFlight = createServerFn({ method: "POST" })
  */
 export const restoreDeletedItem = createServerFn({ method: "POST" })
   .middleware([ensureOwnerMiddleware])
-  .validator(trashInput.extend({ source: z.enum(["media", "plan", "markup"]) }))
+  .validator(trashInput.extend({ source: z.enum(["media", "plan", "markup", "issue"]) }))
   .handler(async ({ data }) => {
     await restoreItem(env.DB, data.source, data.code, data.id);
     return { ok: true };
@@ -230,7 +230,7 @@ export const restoreDeletedItem = createServerFn({ method: "POST" })
 /** Removes a deleted photo, panorama, video, plan or markup for good, ahead of its 30 days. Owners only. */
 export const purgeDeletedItem = createServerFn({ method: "POST" })
   .middleware([ensureOwnerMiddleware])
-  .validator(trashInput.extend({ source: z.enum(["media", "plan", "markup"]) }))
+  .validator(trashInput.extend({ source: z.enum(["media", "plan", "markup", "issue"]) }))
   .handler(async ({ data }) => {
     await purgeItem(env, data.source, data.code, data.id);
     return { ok: true };

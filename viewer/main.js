@@ -39,7 +39,18 @@ const $ = (id) => document.getElementById(id);
 const status = (msg) => { $('status').textContent = msg; };
 
 const site = await loadSite();
+// Photos alone (an inspection with no map to show): the photo page is this site's page.
+async function photosInstead() {
+  try {
+    const res = await fetch(`${DATA_BASE}/panoramas`, { cache: 'no-store' });
+    if (res.ok && (await res.json()).panoramas.some((p) => p.kind === 'photo' && p.ready !== false)) {
+      location.replace(`./photos.html${location.search}`);
+      await new Promise(() => {});
+    }
+  } catch {} // the message below stands
+}
 if (!site.flights.length) {
+  await photosInstead();
   status(NO_FLIGHTS);
   $('flight').textContent = '';
   $('site-name').textContent = site.name ?? site.site;
@@ -51,6 +62,7 @@ if (!site.flights.length) {
 // The site's own coordinate system (from site.json). Without one nothing can be placed or measured.
 const crs = siteCrs(site);
 if (!crs) {
+  await photosInstead();
   status(NO_SYSTEM);
   $('flight').textContent = '';
   $('site-name').textContent = site.name ?? site.site;

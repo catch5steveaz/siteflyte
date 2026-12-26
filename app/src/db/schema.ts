@@ -209,6 +209,36 @@ export const panoramas = sqliteTable(
   (t) => [index("panoramas_site_code").on(t.siteCode)],
 );
 
+// Issues marked on a photo (src/server/issues.ts): a box, a severity from 1 to 5 and a note.
+export const photoIssues = sqliteTable(
+  "photo_issues",
+  {
+    id: text("id").primaryKey(),
+    siteCode: text("site_code").notNull(),
+    photoId: text("photo_id").notNull(),
+    // Numbered per site, never reused: "Issue 12" in the report stays issue 12.
+    n: integer("n").notNull(),
+    // The box, as fractions of the photo's width and height from its top left corner (0-1).
+    x: real("x").notNull(),
+    y: real("y").notNull(),
+    w: real("w").notNull(),
+    h: real("h").notNull(),
+    // 1 (minor) to 5 (critical).
+    severity: integer("severity").notNull(),
+    description: text("description").notNull().default(""),
+    by: text("by").notNull(),
+    // Who may change it besides staff: "u:<user id>" or "s:<share link id>", as for markups.
+    owner: text("owner").notNull(),
+    createdAt: text("created_at")
+      .notNull()
+      .default(sql`(current_timestamp)`),
+    // Hidden once set; an owner can restore it for 30 days (src/server/itemTrash.ts).
+    deletedAt: text("deleted_at"),
+    deletedBy: text("deleted_by"),
+  },
+  (t) => [index("photo_issues_site_code").on(t.siteCode)],
+);
+
 // Plan overlays: drawings laid over the map (src/server/overlays.ts). They belong to the
 // site, not a flight. The browser cuts each into an image pyramid of tiles, packed into
 // R2 `sites/<code>/overlays/<id>/tiles.bin` (with `original`, as uploaded, for admins).

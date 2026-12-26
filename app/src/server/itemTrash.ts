@@ -20,18 +20,20 @@ import { daysLeft, fromDbTime, KEEP_DAYS, Refused } from "./trash";
 type Env = { DB: D1Database; files: R2Bucket };
 
 /** Which table an item is in: "media" = panoramas (photos, panoramas, videos), "plan" = overlays. */
-export type ItemSource = "media" | "plan" | "markup";
-const TABLE: Record<ItemSource, "panoramas" | "overlays" | "markups"> = {
+export type ItemSource = "media" | "plan" | "markup" | "issue";
+const TABLE: Record<ItemSource, "panoramas" | "overlays" | "markups" | "photo_issues"> = {
+  issue: "photo_issues",
   media: "panoramas",
   plan: "overlays",
   markup: "markups",
 };
 // The most live items of each kind a site holds (the same numbers the upload routes check).
-const LIMIT: Record<ItemSource, number> = { media: 1000, plan: 100, markup: 500 };
+const LIMIT: Record<ItemSource, number> = { media: 1000, plan: 100, markup: 500, issue: 2000 };
 const FULL: Record<ItemSource, string> = {
   media: "This site already holds 1000 photos, panoramas and videos. Delete one, then restore this.",
   plan: "This site already holds 100 plans. Delete one, then restore this.",
   markup: "This site already holds 500 markups. Delete one, then restore this.",
+  issue: "This site already holds 2000 issues. Delete one, then restore this.",
 };
 
 const DAY_MS = 86_400_000;
@@ -59,6 +61,8 @@ export async function listDeletedItems(db: D1Database, site: string, now = Date.
        SELECT 'plan', id, 'plan', 0, name, deleted_at, deleted_by FROM overlays WHERE site_code = ?1 AND deleted_at IS NOT NULL
        UNION ALL
        SELECT 'markup', id, kind, n, CASE WHEN name <> '' THEN name ELSE label END, deleted_at, deleted_by FROM markups WHERE site_code = ?1 AND deleted_at IS NOT NULL
+       UNION ALL
+       SELECT 'issue', id, severity, n, substr(description, 1, 80), deleted_at, deleted_by FROM photo_issues WHERE site_code = ?1 AND deleted_at IS NOT NULL
        ORDER BY deleted_at DESC, id`,
     )
     .bind(code)
@@ -67,7 +71,7 @@ export async function listDeletedItems(db: D1Database, site: string, now = Date.
     source: r.source,
     id: r.id,
     what:
-      r.source === "plan" ? "Plan" : r.source === "markup" ? `Markup ${r.n} (${r.kind})` : (MEDIA_WORD[r.kind] ?? "Photo"),
+      r.source === "issue" ? `Issue ${r.n} (severity ${r.kind})` : r.source === "plan" ? "Plan" : r.source === "markup" ? `Markup ${r.n} (${r.kind})` : (MEDIA_WORD[r.kind] ?? "Photo"),
     name: r.name,
     deletedAt: r.deleted_at,
     deletedBy: r.deleted_by ?? "",
@@ -101,7 +105,7 @@ export async function restoreItem(db: D1Database, source: ItemSource, site: stri
     .bind(id, code)
     .first();
   if (!row) throw new Refused("That item is no longer in Recently deleted.", 404);
-  if (source !== "markup" && (await closedAtOf(db, code))) throw new Refused(CLOSED_MESSAGE);
+  if (source !== "markup" && source !== "issue" && (await closedAtOf(db, code))) throw new Refused(CLOSED_MESSAGE);
   // Restored only while the site has room, checked in the statement itself.
   const done = await db
     .prepare(
@@ -126,16 +130,16 @@ export async function purgeItem(env: Env, source: ItemSource, site: string, id: 
     .bind(id, code)
     .first();
   if (!row) throw new Refused("That item is no longer in Recently deleted.", 404);
-  if (source !== "markup" && (await closedAtOf(env.DB, code))) throw new Refused(CLOSED_MESSAGE);
+  if (source !== "markup" && source !== "issue" && (await closedAtOf(env.DB, code))) throw new Refused(CLOSED_MESSAGE);
   // The row first, and only while still deleted: one restored this moment stays, with its files.
   const gone =
-    table === "markups"
-      ? await env.DB.prepare(`DELETE FROM markups WHERE id = ? AND site_code = ? AND deleted_at IS NOT NULL RETURNING id`)
+    table === "markups" || table === "photo_issues"
+      ? await env.DB.prepare(`DELETE FROM ${table} WHERE id = ? AND site_code = ? AND deleted_at IS NOT NULL RETURNING id`)
           .bind(id, code)
           .first()
       : await deleteRow(env, table, { site: code, id }, "deleted_at IS NOT NULL");
   if (!gone) throw new Refused("That item is no longer in Recently deleted.", 404);
-  return table === "markups" ? 0 : ((await removeFiles(env, itemFolder(table, code, id))) ?? 0);
+  return table === "markups" || table === "photo_issues" ? 0 : ((await removeFiles(env, itemFolder(table, code, id))) ?? 0);
 }
 
 /**
@@ -169,6 +173,14 @@ export async function purgeDeletedItems(env: Env, now: Date, cap: number): Promi
     .bind(before, cap)
     .all();
   counts.markups = markups.results.length;
+  // Issues: deleted over 30 days ago, or left behind by a photo that is gone for good.
+  await env.DB.prepare(
+    `DELETE FROM photo_issues WHERE id IN
+       (SELECT id FROM photo_issues WHERE (deleted_at IS NOT NULL AND deleted_at < ?)
+          OR photo_id NOT IN (SELECT id FROM panoramas) LIMIT ?)`,
+  )
+    .bind(before, cap)
+    .run();
   counts.objects = objects;
   return counts;
 }

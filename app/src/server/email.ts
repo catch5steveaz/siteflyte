@@ -6,6 +6,8 @@
 // On the local dev server with no EMAIL_FROM set, the message is printed to the terminal
 // instead of sent, so a code can be read there. A built copy never does that.
 
+import { COMPANY, orgName as companyName } from "./settings";
+
 export type Mail = { to: string; subject: string; text: string; html: string };
 export type Mailer = (mail: Mail) => Promise<void>;
 
@@ -30,7 +32,7 @@ export type EmailEnv = {
 
 /** The name shown as the sender: the organization's name, with nothing that could break a header. */
 export function senderName(orgName: string | undefined): string {
-  return (orgName ?? "").replace(/[^\p{L}\p{N} .,&'-]/gu, "").trim().slice(0, 60) || "Top Flight Aerial";
+  return companyName(orgName).replace(/[^\p{L}\p{N} .,&'-]/gu, "").trim().slice(0, 60) || COMPANY;
 }
 
 const ADDRESS = /^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/i;

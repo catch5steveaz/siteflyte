@@ -32,6 +32,12 @@ SiteFlyte runs on Cloudflare and nowhere else. A copy needs:
 - **A domain** in the same Cloudflare account, about $10 a year. The copy lives at an
   address on it and sign-in emails are sent from it.
 
+## This version
+
+This is Top Flight Aerial's changed version of SiteFlyte (December 2026). It adds the company's
+branding, a photo inspection page (`viewer/photos.html`) where issues are marked on photos with
+a severity from 1 to 5, and a printable issue report (`viewer/report.html`).
+
 ## What is here
 
 | Folder | What it is |

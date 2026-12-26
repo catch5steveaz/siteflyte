@@ -5,6 +5,7 @@ import { drizzle } from "drizzle-orm/d1";
 import * as schema from "@/db/schema";
 import { handleFlights } from "./flights";
 import { handleLogo, logoVersion } from "./logo";
+import { handleIssues } from "./issues";
 import { handleMarkups } from "./markups";
 import { handleOverlays } from "./overlays";
 import { handlePanoramas } from "./panoramas";
@@ -97,6 +98,14 @@ export async function handleData(
         { code, canEdit: true, by: markupBy(env.ORG_NAME), owner: `u:${user.id}`, manage },
         parts.slice(3),
       );
+    // Issues marked on photos follow the same rules as markups.
+    if (parts[2] === "issues")
+      return handleIssues(
+        request,
+        env,
+        { code, canEdit: true, by: markupBy(env.ORG_NAME), owner: `u:${user.id}`, manage },
+        parts.slice(3),
+      );
     // Staff upload and manage panoramas; share links see them.
     if (parts[2] === "panoramas")
       return handlePanoramas(request, env, { code, admin: manage, by }, parts.slice(3));
@@ -163,6 +172,15 @@ async function handleShare(
     if (parts[3] === "markups") {
       if (rights.markups === "none") return notFound();
       return handleMarkups(
+        request,
+        env,
+        { code, canEdit: rights.markups === "edit", by: share.label, owner: `s:${share.id}`, manage: false },
+        parts.slice(4),
+      );
+    }
+    if (parts[3] === "issues") {
+      if (rights.markups === "none") return notFound();
+      return handleIssues(
         request,
         env,
         { code, canEdit: rights.markups === "edit", by: share.label, owner: `s:${share.id}`, manage: false },

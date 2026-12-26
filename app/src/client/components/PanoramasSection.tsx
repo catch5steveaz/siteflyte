@@ -84,8 +84,9 @@ export function PanoramasSection({
   // Same day as a flight, else the nearest flight date.
   function flightFor(takenAt: string | null): string | null {
     if (only) return only;
-    if (flights.length === 0) return null;
     const day = flightDirOf(takenAt);
+    // A photo inspection has no flights: each photo goes under the day it was taken.
+    if (flights.length === 0) return day;
     if (day && flights.some((f) => f.dir === day)) return day;
     if (!day) return flights[flights.length - 1].dir;
     const t = Number(day);
@@ -94,7 +95,12 @@ export function PanoramasSection({
 
   async function upload(files: FileList) {
     setError(null);
-    for (const file of Array.from(files)) {
+    const problems: string[] = [];
+    const all = Array.from(files);
+    const setBusyOf = (i: number) => (message: string) =>
+      setBusy(all.length > 1 ? `Photo ${i + 1} of ${all.length} · ${message}` : message);
+    for (const [i, file] of all.entries()) {
+      const setBusy = setBusyOf(i);
       let id: string | null = null;
       try {
         setBusy(`${file.name}: reading the position…`);
@@ -125,7 +131,8 @@ export function PanoramasSection({
         } else {
           setBusy(`${file.name}: making the copies…`);
           const copies = await makePhotoCopies(file);
-          meta = { kind: "photo", width: copies.width, height: copies.height, pitch: info.pitch };
+          // The camera's file name, so a photo can be matched to the pilot's own copy.
+          meta = { kind: "photo", name: file.name.replace(/\.jpe?g$/i, "").slice(0, 80), width: copies.width, height: copies.height, pitch: info.pitch };
           parts = [
             ["thumb.jpg", copies.thumb],
             ["phone.jpg", copies.phone],
@@ -162,7 +169,8 @@ export function PanoramasSection({
         id = null;
         await load();
       } catch (e) {
-        setError(e instanceof Error ? e.message : "That upload didn't work.");
+        problems.push(e instanceof Error ? e.message : `${file.name} didn't upload.`);
+        setError(problems.length > 1 ? `${problems.length} photos weren't added. ${problems.join(" ")}` : problems[0]);
         // Don't leave a half-uploaded panorama behind.
         if (id) await fetch(`${base}/${id}`, { method: "DELETE" }).catch(() => {});
         await load();

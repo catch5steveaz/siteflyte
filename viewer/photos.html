@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Photos and issues · Top Flight Aerial</title>
+  <link rel="icon" href="/favicon.ico" sizes="48x48" />
+  <link rel="icon" href="/favicon.png" type="image/png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="stylesheet" href="./style.css" />
+  <link rel="stylesheet" href="./photos.css" />
+</head>
+<body class="photos-page">
+  <header class="topbar">
+    <strong class="brand"><img src="/brand-logo-small.png" alt="" /><span>Top Flight Aerial</span></strong><span class="sep">|</span><span id="site-name">…</span>
+    <span class="sep">|</span><a id="to-map" href="./map.html" hidden>Map</a><span>Photos &amp; issues</span><a id="to-report" href="./report.html" hidden>Issue report</a>
+  </header>
+  <main class="ph-main">
+    <section class="ph-map" aria-label="Where the photos were taken">
+      <div id="map"></div>
+      <select id="basemap" aria-label="Basemap">
+        <option value="streets" selected>Streets</option>
+        <option value="satellite">Satellite</option>
+      </select>
+    </section>
+    <section id="photo" class="ph-photo" aria-label="Photo" hidden>
+      <div class="ph-bar">
+        <button id="prev" class="ph-btn" title="Previous photo" aria-label="Previous photo">‹</button>
+        <span id="pos"></span>
+        <button id="next" class="ph-btn" title="Next photo" aria-label="Next photo">›</button>
+        <button id="mark" class="ph-btn primary" aria-pressed="false" hidden>Mark an issue</button>
+        <label class="ph-show"><input type="checkbox" id="show-boxes" checked /> Show boxes</label>
+        <button id="close" class="d-close" aria-label="Close the photo" title="Close the photo">×</button>
+      </div>
+      <div id="photo-view" class="ph-view"></div>
+      <div class="ph-info">
+        <div class="ph-name"><strong id="name"></strong> <span id="meta"></span></div>
+        <div id="issue-list" class="ph-issues"></div>
+        <form id="form" class="ph-form" hidden>
+          <fieldset id="severity"><legend>Severity <span id="severity-word"></span></legend></fieldset>
+          <label>Description<textarea id="description" rows="3" maxlength="2000" placeholder="What is wrong, and where"></textarea></label>
+          <div class="ph-actions">
+            <button type="submit" id="save" class="ph-btn primary">Save issue</button>
+            <button type="button" id="cancel" class="ph-btn">Cancel</button>
+            <button type="button" id="delete" class="d-delete">Delete</button>
+          </div>
+        </form>
+        <div id="read" class="d-read-desc" hidden></div>
+        <p id="note" class="ph-note" role="status"></p>
+      </div>
+    </section>
+    <aside class="ph-list" aria-label="All photos">
+      <div class="ph-filters">
+        <strong id="total"></strong>
+        <select id="filter" aria-label="Which photos to show">
+          <option value="all">All photos</option>
+          <option value="issues">With issues</option>
+          <option value="3">Severity 3 and up</option>
+          <option value="4">Severity 4 and up</option>
+          <option value="5">Severity 5</option>
+        </select>
+        <select id="day" aria-label="Date" hidden></select>
+      </div>
+      <div id="grid" class="ph-grid"></div>
+      <p id="empty" class="ph-note" hidden></p>
+    </aside>
+  </main>
+  <footer class="statusbar"><span id="legend"></span></footer>
+  <script type="module" src="./photos.js"></script>
+</body>
+</html>

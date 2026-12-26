@@ -1,6 +1,7 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import {
   BookOpen,
+  Camera,
   Eye,
   Globe,
   Link2,
@@ -104,6 +105,12 @@ function SitePage() {
               href="/guide"
               size="sm"
               icon={<Icon icon={BookOpen} />}
+            />
+            <Button
+              label="Photos & issues"
+              href={`/viewer/photos?data=/data/${code}`}
+              size="sm"
+              icon={<Icon icon={Camera} />}
             />
             <Button
               label="Open map"
@@ -226,7 +233,7 @@ function ManagePanel({ code, data }: { code: string; data: Loaded }) {
                         : `${t.daysLeft} ${t.daysLeft === 1 ? "day" : "days"} left`)
                     }
                     endContent={
-                      data.owner && (!data.site.closedAt || t.source === "markup") ? (
+                      data.owner && (!data.site.closedAt || t.source === "markup" || t.source === "issue") ? (
                         <HStack gap={2} vAlign="center">
                           <Button
                             label="Restore"
@@ -241,9 +248,9 @@ function ManagePanel({ code, data }: { code: string; data: Loaded }) {
                             clickAction={() =>
                               void (async () => {
                                 const yes = await ask({
-                                  title: `Delete ${t.source === "markup" ? t.what : t.what.toLowerCase()}${t.name ? ` "${t.name}"` : ""} permanently?`,
+                                  title: `Delete ${t.source === "markup" || t.source === "issue" ? t.what : t.what.toLowerCase()}${t.name ? ` "${t.name}"` : ""} permanently?`,
                                   description:
-                                    (t.source === "markup" ? "It is removed now." : "It and its files are removed now.") +
+                                    (t.source === "markup" || t.source === "issue" ? "It is removed now." : "It and its files are removed now.") +
                                     " This can't be undone.",
                                   confirmLabel: "Delete permanently",
                                   destructive: true,

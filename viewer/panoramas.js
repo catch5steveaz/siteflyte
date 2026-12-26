@@ -149,6 +149,8 @@ export function setupPanoramas({ map, dataBase, toggle, count, photoToggle, phot
       if (!res.ok) return;
       all = (await res.json()).panoramas.filter((p) => p.ready !== false);
     } catch { all = []; }
+    const link = document.getElementById('to-photos');
+    if (link) { link.hidden = !all.some((p) => p.kind === 'photo'); link.href = `./photos.html${location.search}`; }
     show();
   }
 
@@ -260,6 +262,9 @@ function showBox(p) {
   const dialog = document.getElementById('pano');
   document.getElementById('pano-title').textContent = nameOf(p);
   document.getElementById('pano-meta').textContent = captionOf(p);
+  // Issues are marked on the photo page (photos.html).
+  const issues = document.getElementById('pano-issues');
+  if (issues) { issues.hidden = p.kind !== 'photo'; issues.href = `./photos.html${location.search}#${p.id}`; }
   if (!dialog.open) {
     const opener = document.activeElement;
     returnFocus = opener instanceof HTMLElement && opener !== document.body ? opener : document.getElementById('map');

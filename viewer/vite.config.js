@@ -243,5 +243,5 @@ export default defineConfig(({ command }) => ({
   server: { fs: { strict: false } },
   plugins: command === 'build' ? [psvThree(), shipDecoders()] : [psvThree(), shipDecoders(), devMarkups(), devPanoramas(), devOverlays()],
   optimizeDeps: { esbuildOptions: { plugins: [psvThreeEsbuild] } },
-  build: { rollupOptions: { input: { main: 'map.html', three: '3d.html', handover: 'handover.html' } } },
+  build: { rollupOptions: { input: { main: 'map.html', three: '3d.html', handover: 'handover.html', photos: 'photos.html', report: 'report.html' } } },
 }));

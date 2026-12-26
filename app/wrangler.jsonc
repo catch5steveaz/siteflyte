@@ -40,7 +40,7 @@
     // must be set up for sending with the provider. Empty: nobody can be sent a code.
     "EMAIL_FROM": "",
     // Your name: signs staff markups and sign-in emails, and heads the handover sheet.
-    "ORG_NAME": "SiteFlyte",
+    "ORG_NAME": "Top Flight Aerial",
     // The "Questions:" line at the foot of the handover sheet. Each part is optional.
     "CONTACT_NAME": "",
     "CONTACT_PHONE": "",

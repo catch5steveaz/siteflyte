@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_SOURCE_URL, sourceUrl, viewerSettings } from "./settings";
 
 describe("viewerSettings", () => {
+  it("treats the name a new copy starts with as not set", () => {
+    expect(viewerSettings({ ORG_NAME: "SiteFlyte" }).org).toBe("Top Flight Aerial");
+  });
+
   it("is neutral with nothing set: Top Flight Aerial, no contact, no Esri key", () => {
     expect(viewerSettings({})).toEqual({
       org: "Top Flight Aerial",
