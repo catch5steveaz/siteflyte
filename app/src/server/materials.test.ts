@@ -78,6 +78,19 @@ describe("materials", () => {
     expect((await patch("")).status).toBe(200);
   });
 
+  it("keep the flat elevation a volume is measured from, with the volume it gives", async () => {
+    const geometry = { type: "Polygon", coordinates: [[[-104, 32], [-103.99, 32], [-103.99, 32.01], [-104, 32]]] };
+    const shape = { geometry, label: "Volume · 9 yd³ cut", detail: "" };
+    const { id, baseFt } = (await (await send(`/s/${EDIT}/data/markups`, "POST", { kind: "Volume", ...shape })).json()) as { id: string; baseFt: null };
+    expect(baseFt).toBeNull();
+    const patch = async (b: unknown) => { const r = await send(`/s/${EDIT}/data/markups/${id}`, "PATCH", b); return r.ok ? ((await r.json()) as { baseFt: number | null }).baseFt : r.status; };
+    expect(await patch({ ...shape, baseFt: 1023.53 })).toBe(1023.53);
+    expect(await patch({ name: "Bin 1" })).toBe(1023.53);
+    expect(await patch({ baseFt: 1000 })).toBe(400);
+    expect(await patch({ ...shape, baseFt: "1000" })).toBe(400);
+    expect(await patch({ ...shape, baseFt: null })).toBeNull();
+  });
+
   it("go into a company with the site, but never from one company to another", async () => {
     await save("solo", list([gravel]));
     await save("bmpp", list([{ ...gravel, name: "Base" }]));

@@ -571,7 +571,9 @@ function Guide() {
           <ul className={list}>
             <li>
               Stockpiles: draw round each one with <UI>Volume</UI>, then pick
-              its <UI>Material</UI> in the panel on the right. Its color, tons
+              its <UI>Material</UI> in the panel on the right. For a pile in a
+              bin or against a wall, set <UI>Compare to</UI> to a flat
+              elevation there, so its volume is measured from the floor. Its color, tons
               and value follow. The list of materials is under{" "}
               <UI>Materials</UI> on the map: each company has its own, used on
               all of its sites, and only you and your team can change it. A

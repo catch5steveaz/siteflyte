@@ -94,6 +94,10 @@
       <label for="d-material">Material</label>
       <div class="d-pick"><select id="d-material"></select><button type="button" id="d-materials" title="Add or change materials">Edit list</button></div>
     </div>
+    <div id="d-base-wrap" hidden>
+      <label for="d-base">Compare to</label>
+      <div class="d-pick"><select id="d-base"><option value="">Surface between corners</option><option value="flat">Flat elevation (ft)</option></select><input id="d-base-ft" type="number" step="0.01" aria-label="Elevation in feet" hidden /></div>
+    </div>
     <div id="d-style">
       <label id="d-colors-label">Color</label>
       <div id="d-colors" class="d-colors" role="radiogroup" aria-labelledby="d-colors-label"></div>

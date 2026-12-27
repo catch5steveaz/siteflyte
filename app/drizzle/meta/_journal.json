@@ -211,6 +211,13 @@
       "when": 1798342765759,
       "tag": "0029_stockpile_materials",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "6",
+      "when": 1798344983469,
+      "tag": "0030_stockpile_base",
+      "breakpoints": true
     }
   ]
 }

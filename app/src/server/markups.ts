@@ -11,7 +11,8 @@ import { MATERIAL_ID, materialsFor, parseMaterials, saveMaterials } from "./mate
  *   GET    <base>/markups        everyone who can open the site
  *   POST   <base>/markups        editors only: one new markup, numbered here
  *   PATCH  <base>/markups/<id>   editors only: { name?, description?, color?, opacity?, material? },
- *                                and/or a new shape: { geometry, label, detail } together
+ *                                and/or a new shape: { geometry, label, detail } together, with
+ *                                baseFt when a volume is to be measured from another base
  *   DELETE <base>/markups/<id>   editors only. The markup is hidden from everyone, and an owner
  *                                can restore it for 30 days (src/server/itemTrash.ts), whoever
  *                                deleted it, a share link included.
@@ -80,6 +81,7 @@ export async function handleMarkups(
         color: schema.markups.color,
         opacity: schema.markups.opacity,
         material: schema.markups.material,
+        baseFt: schema.markups.baseFt,
         by: schema.markups.by,
         owner: schema.markups.owner,
         createdAt: schema.markups.createdAt,
@@ -148,6 +150,8 @@ export async function handleMarkups(
         if (!shape) return text("Not a valid markup", 400);
         Object.assign(fields, { geometry: JSON.stringify(shape.geometry), label: shape.label, detail: shape.detail });
       }
+      // Another base is another volume, so its new label has to come along.
+      if (fields.baseFt !== undefined && (!shape || target.kind !== "Volume")) return text("Not a valid markup", 400);
       if (Object.keys(fields).length === 0) return text("Nothing to change", 400);
       const updated = await db
         .update(schema.markups)
@@ -160,6 +164,7 @@ export async function handleMarkups(
           color: schema.markups.color,
           opacity: schema.markups.opacity,
           material: schema.markups.material,
+          baseFt: schema.markups.baseFt,
           label: schema.markups.label,
           detail: schema.markups.detail,
           geometry: schema.markups.geometry,
@@ -202,6 +207,7 @@ export async function handleMarkups(
     color: extra.color ?? "",
     opacity: extra.opacity ?? 100,
     material: extra.material ?? "",
+    baseFt: (input.kind === "Volume" ? extra.baseFt : null) ?? null,
     by: access.by,
     owner: access.owner,
   };
@@ -212,9 +218,9 @@ export async function handleMarkups(
 }
 
 
-type Editable = { name?: string; description?: string; color?: string; opacity?: number; material?: string };
+type Editable = { name?: string; description?: string; color?: string; opacity?: number; material?: string; baseFt?: number | null };
 
-/** The optional name, description, color, opacity and material; null when any is the wrong type or out of range. */
+/** The optional name, description, color, opacity, material and base; null when any is the wrong type or out of range. */
 function parseText(body: unknown): Editable | null {
   if (!body || typeof body !== "object") return null;
   const b = body as Record<string, unknown>;
@@ -232,6 +238,10 @@ function parseText(body: unknown): Editable | null {
   if (b.material !== undefined) {
     if (typeof b.material !== "string" || (b.material !== "" && !MATERIAL_ID.test(b.material))) return null;
     out.material = b.material;
+  }
+  if (b.baseFt !== undefined) {
+    if (b.baseFt !== null && (typeof b.baseFt !== "number" || !Number.isFinite(b.baseFt) || Math.abs(b.baseFt) > MAX_Z)) return null;
+    out.baseFt = b.baseFt as number | null;
   }
   if (b.name !== undefined) {
     if (typeof b.name !== "string" || b.name.trim().length > MAX_NAME) return null;

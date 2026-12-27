@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_LIST, stockColor, stockLabel, labelYd3, reportYd3, byYard, worth, money, stockText, totals, materialOf } from './stockpiles.js';
+import { DEFAULT_LIST, stockColor, stockLabel, labelYd3, reportYd3, sameOutline, floorOf, byYard, worth, money, stockText, totals, materialOf } from './stockpiles.js';
 import { volumeMarkupLabel } from './measurerun.js';
 import { mapLabel, listLabel } from './marks.js';
 import { frameOf, scaleBar, toMercator } from './orthopicture.js';
@@ -35,6 +35,17 @@ test('the report shows the map\'s number on the flight it was saved on', () => {
   assert.deepEqual(reportYd3(m, '2026-12-04', 900), { yd3: 900, changed: 1234.6 });
   assert.deepEqual(reportYd3(m, '2026-11-02', 1229.9), { yd3: 1229.9 });
   assert.deepEqual(reportYd3(m, null, 1229.9), { yd3: 1229.9 });
+});
+
+test('the same outline twice is caught, neighbours are not', () => {
+  const box = (n, x, w) => ({ n, geometry: { coordinates: [[[x, 32], [x + w, 32], [x + w, 32.0002], [x, 32.0002], [x, 32]]] } });
+  const pairs = sameOutline([box(1, -104, 0.0002), box(2, -103.9997, 0.0002), box(3, -104.000002, 0.000201)]);
+  assert.deepEqual(pairs.map((p) => p.map((v) => v.n)), [[1, 3]]);
+});
+
+test('the floor of a bin: corners on its walls are left out', () => {
+  assert.equal(floorOf([1030, 1029.5, 1023.4, 1023.6, NaN]), 1023.5);
+  assert.ok(Number.isNaN(floorOf([])));
 });
 
 test('a price per yd³ needs no density', () => {

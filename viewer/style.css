@@ -66,6 +66,7 @@ body { display:grid; grid-template: "top top" 44px "tl tl" auto "panel map" 1fr 
 body.no-measure .stock { display:none !important; }
 .d-pick { display:flex; gap:6px; margin-top:3px; }
 .d-pick select { flex:1; min-width:0; background:#262b33; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px; font:inherit; }
+.d-pick #d-base-ft { flex:none; width:104px; margin:0; box-sizing:border-box; background:#262b33; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px; font:inherit; }
 .d-pick button { background:#262b33; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:5px 10px; cursor:pointer; white-space:nowrap; }
 #d-stock { font-weight:600; }
 .mat-dialog { width:min(460px, calc(100vw - 24px)); }

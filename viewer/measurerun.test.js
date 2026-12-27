@@ -25,6 +25,11 @@ test('volume markups have one label and detail, with or without picked heights',
   assert.match(sampled.detail, /^Volume · 2026-01-01[\s\S]*Cut:[\s\S]*Fill:[\s\S]*Net:/);
   assert.doesNotMatch(sampled.detail, /picked in 3D/);
   assert.match(picked.detail, /Base heights picked in 3D\.$/);
+  const flat = await runner.volumeMarkup(f, square, [8, 8, 8, 8], 7);
+  assert.match(flat.label, /1\.8 yd³/); // 16 ft² × 3 ft = 48 ft³
+  assert.match(flat.detail, /Custom elevation 7\.00 ft/);
+  assert.doesNotMatch(flat.detail, /picked in 3D/);
+  assert.equal(flat.result.heightFt, 3);
 });
 
 test('one DSM handle per flight file', async () => {

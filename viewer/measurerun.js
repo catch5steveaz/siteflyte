@@ -18,7 +18,8 @@ export const DSM_CACHE_BYTES = 192 * 1024 * 1024;
 export const DSM_CACHE_BLOCKS = Math.floor(DSM_CACHE_BYTES / MAX_DSM_HANDLES / DSM_BLOCK_BYTES);
 
 // One wording for Volume markups, made in 2D or 3D, new or edited: the cut volume on the map and in
-// the list, the cut/fill/net result as the detail. Always on the triangulated base, on the shown date.
+// the list, the cut/fill/net result as the detail. On the shown date, from the surface between its corners or
+// from a flat elevation set for it.
 export const volumeMarkupLabel = (r) => `Volume · ${fmt(r.cutYd3, 1)} yd³ cut`;
 export const volumeMarkupDetail = (r, f, picked) => `${volumeText(r, f)}${picked ? '\nBase heights picked in 3D.' : ''}`;
 
@@ -115,13 +116,14 @@ export function createMeasureRunner({ crs, flightFile, compareVolumes = true, or
     return was;
   }
 
-  /** Label and detail for a Volume markup on flight `f`; vertexZ (ft) when the corners were picked in 3D. */
-  async function volumeMarkup(f, ring, vertexZ) {
+  /** Label and detail for a Volume markup on flight `f`; vertexZ (ft) when the corners were picked in 3D; baseFt, the flat elevation it is measured from, if one is set. */
+  async function volumeMarkup(f, ring, vertexZ, baseFt = null) {
+    const flat = Number.isFinite(baseFt);
     let r;
-    try { r = await computeVolume(await getDsm(f), ring, { base: 'triangulated', vertexZ: vertexZ ?? undefined, maxPixels: QUICK_MAX_PIXELS }); } catch (e) {
+    try { r = await computeVolume(await getDsm(f), ring, { base: flat ? 'custom' : 'triangulated', custom: baseFt, vertexZ: vertexZ ?? undefined, maxPixels: QUICK_MAX_PIXELS }); } catch (e) {
       throw updated() ? new Error(FLIGHT_UPDATED) : e; // a replaced flight's file: say so, not "Error fetching data."
     }
-    return { label: volumeMarkupLabel(r), detail: volumeMarkupDetail(r, f, !!vertexZ), result: r };
+    return { label: volumeMarkupLabel(r), detail: volumeMarkupDetail(r, f, !!vertexZ && !flat), result: r };
   }
 
   /**

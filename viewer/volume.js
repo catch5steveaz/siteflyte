@@ -322,7 +322,7 @@ function volumeJob(p) {
   const zs = dsm.zScale;
   const isNo = (v) => !Number.isFinite(v) || v === dsm.nodata;
   let B = null, verts = null;
-  let cut = 0, fill = 0, n = 0, nNo = 0, zMin = Infinity, zMax = -Infinity, bMin = Infinity, bMax = -Infinity;
+  let cut = 0, fill = 0, n = 0, nNo = 0, zMin = Infinity, zMax = -Infinity, bMin = Infinity, bMax = -Infinity, dMax = 0;
   const xs = [];
   return {
     async init(sample) {
@@ -348,7 +348,7 @@ function volumeJob(p) {
           const x = dsm.ox + (W.c0 + c + 0.5) * L.rx;
           const b = B.at(x, y);
           const d = z - b;
-          if (d > 0) cut += d; else fill -= d;
+          if (d > 0) { cut += d; if (d > dMax) dMax = d; } else fill -= d;
           if (z < zMin) zMin = z; if (z > zMax) zMax = z; if (b < bMin) bMin = b; if (b > bMax) bMax = b;
         }
       }
@@ -365,7 +365,7 @@ function volumeJob(p) {
         polygonAreaFt2: polygonArea(ring) * xy ** 2, coveredAreaFt2: (n - nNo) * px,
         outsideFootprint: extendsBeyondRaster(p.bb, dsm, L),
         pixels: n, nodataPixels: nNo, levelIndex: L.index, resolutionFt: L.rx * xy, capped: p.capped,
-        terrain: [zMin, zMax], baseRange: [bMin, bMax], vertices: verts,
+        terrain: [zMin, zMax], baseRange: [bMin, bMax], heightFt: dMax, vertices: verts,
         ms,
       };
     },

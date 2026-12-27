@@ -36,7 +36,7 @@ import { showProjectPoints } from './drawinglayer.js';
 import { NO_FLIGHTS, flightWasUpdated, FLIGHT_UPDATED } from './flightfiles.js';
 import { threeDButton, threeDLink } from './threed.js';
 import { isLineKind, isMark, kindColor, listLabel, mapLabel, markerText, pinSvg } from './marks.js';
-import { DEFAULT_LIST, stockColor, stockLabel, setupMaterialPicker, setupStockButtons, openMaterials } from './stockpiles.js';
+import { DEFAULT_LIST, stockColor, stockLabel, setupBasePicker, setupMaterialPicker, setupStockButtons, openMaterials } from './stockpiles.js';
 import { setupNav2d, setupNavHelp } from './nav.js';
 import { setupFades, setupMarkupLayer, HIDDEN_NOTE } from './markuplayer.js';
 
@@ -513,6 +513,7 @@ async function finishVolume(f) {
     return;
   }
   finishMeasure(f, { label: m.label, detail: m.detail, kind: 'Volume' });
+  showBase(null, true);
   lastVolumeRing = ring; lastVolumeZ = null; lastVolumeFeature = f; runVolume();
 }
 
@@ -577,7 +578,7 @@ async function commitModify(e) {
   let label, detail;
   try {
     if (isLineKind(kind)) { label = `${fmt(planarLength(open, crs.hToFt))} ft`; detail = distanceText(open, crs); }
-    else if (kind === 'Volume') ({ label, detail } = await runner.volumeMarkup(flight, open, z ? vertexZFt(open, crs) : null));
+    else if (kind === 'Volume') ({ label, detail } = await runner.volumeMarkup(flight, open, z ? vertexZFt(open, crs) : null, f.get('baseFt')));
     else { label = shortLabel(geom); detail = areaText(open, crs); }
   } catch (err) { if (before) f.setGeometry(before); $('result').textContent = `Not changed: ${err.message}`; return; }
   if (isSaved(f)) {
@@ -670,7 +671,7 @@ const rowText = (f) => listLabel(markOf(f));
 
 function savedFeature(m) {
   const f = geojson.readFeature({ type: 'Feature', geometry: m.geometry, properties: {} });
-  f.setProperties({ saved: true, id: m.id, n: m.n, kind: m.kind, label: m.label, detail: m.detail, name: m.name ?? '', description: m.description ?? '', color: m.color ?? '', opacity: m.opacity ?? 100, material: m.material ?? '', by: m.by, createdAt: m.createdAt, mine: m.mine });
+  f.setProperties({ saved: true, id: m.id, n: m.n, kind: m.kind, label: m.label, detail: m.detail, name: m.name ?? '', description: m.description ?? '', color: m.color ?? '', opacity: m.opacity ?? 100, material: m.material ?? '', baseFt: m.baseFt ?? null, by: m.by, createdAt: m.createdAt, mine: m.mine });
   return f;
 }
 
@@ -788,6 +789,7 @@ function openDetails(f) {
   if (profileOf && profileOf !== f) closeProfile();
   syncStyleControls(f);
   showMaterial(stockOf(f), materials, editable);
+  showBase(f.get('baseFt'), editable, f.get('kind') === 'Volume');
   dStatus('');
   $('d-empty').hidden = true;
   $('d-body').hidden = false;
@@ -916,6 +918,31 @@ const showMaterial = setupMaterialPicker($, { onManage: manageMaterials, onPick:
     if (selected === f) dStatus(`Not saved: ${e.message}`);
   }
 } });
+// What a Volume is measured from; measured again on this date's surface when it changes.
+const showBase = setupBasePicker($, {
+  heights: async () => sampleHeights(await getDsm(), toSite(selected.getGeometry().getCoordinates()[0].slice(0, -1))),
+  onPick: async (baseFt) => {
+    const f = selected;
+    if (!f || !canEdit(f) || editBusy) return;
+    editBusy = true;
+    modify.setActive(false);
+    dStatus('Measuring…');
+    try {
+      const raw = f.getGeometry().getCoordinates()[0].slice(0, -1);
+      const ring = toSite(raw).map((p, i) => [p[0], p[1], raw[i][2]]);
+      let m = await runner.volumeMarkup(flight, ring.map((p) => p.slice(0, 2)), vertexZFt(ring, crs), baseFt);
+      if (isSaved(f)) {
+        const geometry = JSON.parse(geojson.writeGeometry(f.getGeometry(), { decimals: 9 }));
+        m = await api(`${MARKUPS_URL}/${f.get('id')}`, { method: 'PATCH', body: JSON.stringify({ geometry, label: m.label, detail: m.detail, baseFt }) });
+      }
+      f.setProperties({ label: m.label, detail: m.detail, baseFt });
+      if (!isSaved(f)) saveScratch();
+      if (selected === f) { $('d-detail').textContent = f.get('detail'); dStatus(isSaved(f) ? 'Saved.' : 'Saved in this browser.'); }
+    } catch (e) { if (selected === f) dStatus(`Not saved: ${e.message}`); } finally { editBusy = false; modify.setActive(true); }
+    restock();
+    if (selected === f) { showBase(f.get('baseFt'), true); runVolume(); }
+  },
+});
 function restock() {
   renderMeasureList();
   measures.changed();
@@ -1056,7 +1083,7 @@ async function loadSavedMarkups() {
       // Keep the open feature object; take the latest text unless it's being typed in.
       if (!typing && !pendingSave) selected.setProperties({ name: f.get('name'), description: f.get('description') });
       if (!pendingStyle) selected.setProperties({ color: f.get('color'), opacity: f.get('opacity') });
-      selected.set('material', f.get('material'));
+      selected.setProperties({ material: f.get('material'), baseFt: f.get('baseFt'), label: f.get('label'), detail: f.get('detail') });
     } else drawn.addFeature(f);
   }
   if (keepId && !fresh.some((f) => f.get('id') === keepId)) drawn.removeFeature(selected);

@@ -7,7 +7,7 @@ import { orgName, contactOf } from './settings.js';
 import { siteCrs } from './crs.js';
 import { createMeasureRunner } from './measurerun.js';
 import { fmt, vertexZFt, heightsCaution } from './measure.js';
-import { DEFAULT_LIST, materialOf, reportYd3, stockColor, byYard, worth, money, totals } from './stockpiles.js';
+import { DEFAULT_LIST, materialOf, reportYd3, sameOutline, stockColor, byYard, worth, money, totals } from './stockpiles.js';
 import { openOrtho, toMercator, frameOf, drawOutline, drawNumber, drawScale } from './orthopicture.js';
 
 const $ = (id) => document.getElementById(id);
@@ -45,7 +45,7 @@ async function measure(f, v) {
   const key = `${f.dir} ${v.id}`;
   if (!measured.has(key)) {
     const pts = lonLat(v).map((p) => { const [x, y] = proj.forward(p.slice(0, 2)); return p.length > 2 ? [x, y, p[2]] : [x, y]; });
-    try { measured.set(key, (await runner.volumeMarkup(f, pts.map((p) => p.slice(0, 2)), vertexZFt(pts, crs))).result); } catch (e) { measured.set(key, e instanceof Error ? e : new Error(String(e))); }
+    try { measured.set(key, (await runner.volumeMarkup(f, pts.map((p) => p.slice(0, 2)), vertexZFt(pts, crs), v.baseFt)).result); } catch (e) { measured.set(key, e instanceof Error ? e : new Error(String(e))); }
   }
   return measured.get(key);
 }
@@ -53,6 +53,15 @@ async function measure(f, v) {
 const dash = '<span title="Not set">–</span>';
 const cell = (v, show) => `<td class="n">${v === null ? dash : show(v)}</td>`;
 const swatch = (color) => `<i class="sw" style="background:${esc(color)}"></i>`;
+
+// What each pile was measured from.
+const comparedTo = (p) => (Number.isFinite(p.v.baseFt) ? `${fmt(p.v.baseFt)} ft` : 'Surface');
+function baseNote(piles) {
+  const flat = piles.filter((p) => Number.isFinite(p.v.baseFt)).length;
+  const surface = 'a surface stretched between the corners of its outline', level = 'the flat elevation given';
+  return `Volumes are the material above ${!flat ? surface : flat === piles.length ? level : `${level}, or for "Surface" above ${surface}`}, measured on this flight's elevation model. Height is the highest point above that.`;
+}
+const facts = (rows) => `<dl>${rows.filter(Boolean).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
 
 let run = 0;
 async function render() {
@@ -85,6 +94,7 @@ async function render() {
   const caution = heightsCaution([f]);
   const notes = [
     caution,
+    ...sameOutline(piles.map((p) => p.v)).map(([a, b]) => `${a.n} · ${pileName(a)} and ${b.n} · ${pileName(b)} have the same outline, so that pile is counted twice. Leave one out with the × beside it.`),
     ...failed.map(({ v, why }) => `${pileName(v)} could not be measured on this flight and is not in the totals: ${why}`),
     ...piles.filter((p) => p.part).map((p) => `${pileName(p.v)} is only partly covered by this flight, so its volume is low.`),
     ...piles.filter((p) => p.changed !== undefined).map((p) => `${pileName(p.v)} measures ${fmt(p.yd3, 1)} yd³ now, not the ${fmt(p.changed, 1)} yd³ shown on the map. The flight may have been replaced since it was drawn.`),
@@ -111,9 +121,19 @@ async function render() {
         <td>${swatch(tint(p.v))}${esc(p.material?.name ?? 'Undefined')}</td><td class="n">${fmt(p.r.polygonAreaFt2, 0)}</td><td class="n">${fmt(p.yd3, 1)}</td>${tons ? cell(w.tons, (x) => fmt(x, 0)) : ''}${value ? price(p.material) + cell(w.value, cash) : ''}</tr>`; }).join('')}</tbody>
       <tfoot><tr><td colspan="4">Total</td><td class="n">${fmt(t.yd3, 1)}</td>${tons ? `<td class="n">${fmt(t.tons, 0)}</td>` : ''}${value ? `<td></td><td class="n">${cash(t.value)}</td>` : ''}</tr></tfoot></table>
     ${$('pics').checked ? `<h2>Pictures</h2><div class="piles">${piles.map((p) => { const w = worth(p.yd3, p.material); return `<div class="pile" data-id="${esc(p.v.id)}"><h3>${p.v.n} · ${esc(pileName(p.v))}</h3><canvas></canvas>
-      <p>${swatch(tint(p.v))}${esc(p.material?.name ?? 'Undefined')} · ${fmt(p.yd3, 1)} yd³${w.tons === null ? '' : ` · ${fmt(w.tons, 0)} tons`}${w.value === null ? '' : `${byYard(p.material) ? ` × ${esc(money(list.currency, p.material.value, 2))} = ` : ' · '}${cash(w.value)}`}</p>${p.v.description ? `<p class="note">${esc(p.v.description)}</p>` : ''}</div>`; }).join('')}</div>` : ''}`
+      ${facts([
+        ['Compare to', comparedTo(p)],
+        ['Material', swatch(tint(p.v)) + esc(p.material?.name ?? 'Undefined')],
+        ['Volume', `${fmt(p.yd3, 1)} yd³`],
+        w.tons !== null && ['Density', `${fmt(p.material.density)} tons/yd³`],
+        w.tons !== null && ['Tons', fmt(w.tons, 1)],
+        w.value !== null && ['Price', `${esc(money(list.currency, p.material.value, 2))} per ${byYard(p.material) ? 'yd³' : 'ton'}`],
+        w.value !== null && ['Value', cash(w.value)],
+        ['2D area', `${fmt(p.r.polygonAreaFt2, 0)} ft²`],
+        ['Height', `${fmt(p.r.heightFt, 1)} ft`],
+      ])}${p.v.description ? `<p class="note">${esc(p.v.description)}</p>` : ''}</div>`; }).join('')}</div>` : ''}`
     : `<p>${volumes.length ? 'No stockpiles to report with these choices.' : 'No stockpiles yet. On the map, draw round each one with the Volume tool and pick its material.'}</p>${notes.map((n) => `<p class="warn">${esc(n)}</p>`).join('')}`}
-    <footer class="foot">Volumes are the material above a surface stretched between the corners of each outline, measured on this flight's elevation model.${tons ? ' Tons are the volume times the density set for the material.' : ''}${yards ? ' Value is the volume times the price per cubic yard.' : ''}${contactHtml(contactOf(site)) ? `<br>${contactHtml(contactOf(site))}` : ''}</footer>`;
+    <footer class="foot">${esc(baseNote(piles))}${tons ? ' Tons are the volume times the density set for the material.' : ''}${yards ? ' Value is the volume times the price per cubic yard.' : ''}${contactHtml(contactOf(site)) ? `<br>${contactHtml(contactOf(site))}` : ''}</footer>`;
   for (const b of document.querySelectorAll('[data-drop]')) b.onclick = () => { left.add(b.dataset.drop); render(); };
   $('busy').textContent = '';
   if (piles.length) {

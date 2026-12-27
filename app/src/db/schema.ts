@@ -219,6 +219,8 @@ export const markups = sqliteTable(
     opacity: integer("opacity").notNull().default(100),
     // What a Volume is made of: a material's id in the site's list (src/server/materials.ts), "" for none.
     material: text("material").notNull().default(""),
+    // The flat elevation (ft) a Volume is measured from. Null: from the surface between its corners.
+    baseFt: real("base_ft"),
     by: text("by").notNull(),
     // Who may change it besides the site's managers: "u:<user id>" or "s:<share link id>".
     // Null on markups made before 2026-12-07: only managers change those.

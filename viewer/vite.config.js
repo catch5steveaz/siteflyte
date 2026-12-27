@@ -187,6 +187,7 @@ function devMarkups() {
             if (typeof b.color === 'string') row.color = b.color;
             if (typeof b.opacity === 'number') row.opacity = b.opacity;
             if (typeof b.material === 'string') row.material = b.material;
+            if (b.baseFt !== undefined) row.baseFt = b.baseFt;
             if (b.geometry) Object.assign(row, { geometry: b.geometry, label: b.label, detail: b.detail });
             send(200, { id: row.id, name: row.name, description: row.description, color: row.color, opacity: row.opacity, label: row.label, detail: row.detail, geometry: row.geometry });
           });

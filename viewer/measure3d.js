@@ -11,7 +11,7 @@ import { Line2 } from 'three/examples/jsm/lines/Line2.js';
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import proj4 from 'proj4';
-import { DEFAULT_LIST, stockColor, stockLabel, setupMaterialPicker, setupStockButtons, openMaterials } from './stockpiles.js';
+import { DEFAULT_LIST, stockColor, stockLabel, setupBasePicker, setupMaterialPicker, setupStockButtons, openMaterials } from './stockpiles.js';
 import { sampleHeights, profileAlong } from './volume.js';
 import { renderProfile } from './profile.js';
 import { fmt, planarLength, planarArea, distanceText, areaText, vertexZFt, pointText } from './measure.js';
@@ -202,7 +202,7 @@ export function setupMeasure3d({ instance, site, siteDef, view, sets, flightFile
     const picked = c.length > 0 && c.every((p) => Number.isFinite(p[2]));
     const pts = c.map((p) => { const [x, y] = toSite(p); return [x, y, picked ? p[2] : NaN]; });
     return { saved: true, id: s.id, n: s.n, kind: s.kind, label: s.label, detail: s.detail, name: s.name ?? '', description: s.description ?? '',
-      color: s.color ?? '', opacity: s.opacity ?? 100, material: s.material ?? '', by: s.by, createdAt: s.createdAt, mine: s.mine, pts, picked };
+      color: s.color ?? '', opacity: s.opacity ?? 100, material: s.material ?? '', baseFt: s.baseFt ?? null, by: s.by, createdAt: s.createdAt, mine: s.mine, pts, picked };
   }
   // Markups drawn in 2D have no heights: lay their points on this flight's DSM.
   async function drape(list) {
@@ -334,11 +334,11 @@ export function setupMeasure3d({ instance, site, siteDef, view, sets, flightFile
   const round = (x, d) => Math.round(x * 10 ** d) / 10 ** d;
 
   /** Label and detail of a measurement from its points (a volume is computed on this flight's DSM). */
-  async function measureOf(kind, pts) {
+  async function measureOf(kind, pts, baseFt) {
     if (kind === 'Distance') return { label: `${fmt(planarLength(pts, siteDef.hToFt))} ft`, detail: distanceText(pts, siteDef) };
     if (kind === 'Area') return { label: `${fmt(planarArea(pts, siteDef.hToFt), 0)} ft²`, detail: areaText(pts, siteDef) };
     result('Computing volume…');
-    const { label, detail } = await runner.volumeMarkup(shown, pts, vertexZFt(pts, siteDef));
+    const { label, detail } = await runner.volumeMarkup(shown, pts, vertexZFt(pts, siteDef), baseFt);
     return { label, detail };
   }
   /** GeoJSON for the portal: [lon, lat, z], z in the site's vertical units; polygons closed. */
@@ -375,7 +375,7 @@ export function setupMeasure3d({ instance, site, siteDef, view, sets, flightFile
   async function saveEdit(m, before, pts) {
     m.picked = true; // every point now has a height: picked, or laid on the DSM when it came from 2D
     let label, detail;
-    try { ({ label, detail } = await measureOf(m.kind, pts)); } catch (e) { m.pts = before; paint(m); result(`Not changed: ${e.message}`); return; }
+    try { ({ label, detail } = await measureOf(m.kind, pts, m.baseFt)); } catch (e) { m.pts = before; paint(m); result(`Not changed: ${e.message}`); return; }
     if (m.saved) {
       try {
         const s = await api(`${MARKUPS_URL}/${m.id}`, { method: 'PATCH', body: JSON.stringify({ geometry: geometryOf(m.kind, pts), label, detail }) });
@@ -612,6 +612,7 @@ export function setupMeasure3d({ instance, site, siteDef, view, sets, flightFile
     if (profileOf && profileOf !== m) closeProfile();
     syncStyle(m);
     showMaterial(m, materials, editable);
+    showBase(m.baseFt, editable, m.kind === 'Volume');
     dStatus('');
     $('d-empty').hidden = true;
     $('d-body').hidden = false;
@@ -696,6 +697,29 @@ export function setupMeasure3d({ instance, site, siteDef, view, sets, flightFile
       if (selected === m) dStatus('Saved.');
     } catch (e) { m.material = was; restock(); if (selected === m) dStatus(`Not saved: ${e.message}`); }
   } });
+  // What a Volume is measured from, as in 2D.
+  const showBase = setupBasePicker($, {
+    heights: async () => sampleHeights(await getDsm(), selected.pts),
+    onPick: async (baseFt) => {
+      const m = selected;
+      if (!m || !canEdit(m) || editBusy) return;
+      editBusy = true;
+      dStatus('Measuring…');
+      try {
+        // One drawn in 2D keeps its corners without heights.
+        let s = await runner.volumeMarkup(shown, m.pts, m.picked ? vertexZFt(m.pts, siteDef) : null, baseFt);
+        if (m.saved) {
+          const geometry = geometryOf(m.kind, m.pts);
+          if (!m.picked) geometry.coordinates = geometry.coordinates.map((r) => r.map((p) => p.slice(0, 2)));
+          s = await api(`${MARKUPS_URL}/${m.id}`, { method: 'PATCH', body: JSON.stringify({ geometry, label: s.label, detail: s.detail, baseFt }) });
+        }
+        Object.assign(m, { label: s.label, detail: s.detail, baseFt });
+        if (selected === m) { $('d-detail').textContent = m.detail; dStatus(m.saved ? 'Saved.' : 'Kept on this page.'); }
+      } catch (e) { if (selected === m) dStatus(`Not saved: ${e.message}`); } finally { editBusy = false; }
+      restock();
+      if (selected === m) { showBase(m.baseFt, true); runVolume(); }
+    },
+  });
   function restock() {
     markups.filter((m) => m.kind === 'Volume').forEach(paint);
     renderList();
