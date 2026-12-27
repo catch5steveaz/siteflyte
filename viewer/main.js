@@ -1156,7 +1156,7 @@ $('site-name').textContent = site.name ?? site.site;
 decorateHeader(site);
 document.title = `${site.name ?? site.site} · Top Flight Aerial`;
 const comparePanel = setupComparePanel($('compare'), site, view, applyView);
-$('cutfill-open').hidden = !comparePanel || site.markups === 'none';
+$('cutfill-open').hidden = !comparePanel || site.markups === 'none' || site.cutFill === false; // cutFill: the site's switch for share links
 applyView(view);
 
 window.__map = map; // for debugging in the browser pane

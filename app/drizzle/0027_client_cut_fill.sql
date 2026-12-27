@@ -1,0 +1,1 @@
+ALTER TABLE `sites` ADD `client_cut_fill` integer DEFAULT false NOT NULL;

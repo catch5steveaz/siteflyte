@@ -46,6 +46,7 @@ import {
   resetCoordinateSystem,
   restoreDeletedFlight,
   restoreDeletedItem,
+  setClientCutFill,
   setShareEnabled,
 } from "@/serverFunctions/sites";
 
@@ -315,6 +316,20 @@ function ManagePanel({ code, data }: { code: string; data: Loaded }) {
           )}
         </Block>
       )}
+
+      <Block
+        title="What clients can use"
+        description="For everyone who opens this site from a share link, its own or its company’s. You and your team always have every tool."
+      >
+        <Card padding={4}>
+          <Switch
+            label="Cut / fill between dates"
+            description="The yards removed, added and hauled away between two flights, with the truckload and ton estimate. “Public” links never show it."
+            value={data.site.clientCutFill}
+            changeAction={(on) => run(() => setClientCutFill({ data: { code, on } }))}
+          />
+        </Card>
+      </Block>
 
       <Block
         title="Share links"

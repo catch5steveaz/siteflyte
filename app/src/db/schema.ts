@@ -61,6 +61,8 @@ export const sites = sqliteTable("sites", {
   // The company it belongs to, or null; and where it is, in words ("Buckeye, AZ").
   companyId: text("company_id"),
   place: text("place").notNull().default(""),
+  // Whether share links show "Cut / fill between dates" on the map. Staff always have it.
+  clientCutFill: integer("client_cut_fill", { mode: "boolean" }).notNull().default(false),
   client: text("client"),
   // The site's coordinate system, set once (the first flight
   // upload claims it). All null until then. The claim is provisional until the job that

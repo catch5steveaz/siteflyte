@@ -433,6 +433,9 @@ async function siteJson(
       // "edit": this viewer may save and delete the site's shared markups. "view": it sees
       // them. "none" (public links): no markups and no measuring tools at all.
       markups,
+      // Whether the map offers "Cut / fill between dates": staff always, share links when the
+      // site's switch is on. The viewer never offers it where there is no measuring ("none").
+      cutFill: manage || site.clientCutFill,
     },
     { headers: { "cache-control": "no-store" } },
   );

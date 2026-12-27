@@ -141,6 +141,19 @@ export const updateSite = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Shows or hides "Cut / fill between dates" for this site's share links and its company's. */
+export const setClientCutFill = createServerFn({ method: "POST" })
+  .middleware([ensureUserMiddleware])
+  .validator(codeInput.extend({ on: z.boolean() }))
+  .handler(async ({ data, context: { user } }) => {
+    await requireManager(user, data.code);
+    await db
+      .update(sites)
+      .set({ clientCutFill: data.on })
+      .where(eq(sites.code, data.code.toUpperCase()));
+    return { ok: true };
+  });
+
 /** One site, for the site page. Unknown and not-yours look the same. */
 export const getSite = createServerFn()
   .middleware([ensureUserMiddleware])
@@ -159,7 +172,7 @@ export const getSite = createServerFn()
       manage,
       // Only an owner may close or reopen a site.
       owner: isOwner(user),
-      site: { code: site.code, name: site.name, client: site.client, companyId: site.companyId, place: site.place, closedAt: site.closedAt },
+      site: { code: site.code, name: site.name, client: site.client, companyId: site.companyId, place: site.place, closedAt: site.closedAt, clientCutFill: site.clientCutFill },
       companies: await db.select({ id: companies.id, name: companies.name }).from(companies).orderBy(asc(companies.name)),
       flights: flights.map((f) => ({
         dir: String(f.dir),

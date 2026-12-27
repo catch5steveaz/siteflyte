@@ -190,6 +190,13 @@
       "when": 1798269164531,
       "tag": "0026_views_and_downloads",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "6",
+      "when": 1798335712634,
+      "tag": "0027_client_cut_fill",
+      "breakpoints": true
     }
   ]
 }

@@ -595,7 +595,9 @@ function Guide() {
               truck size and tons per yd³ to your own material. If it says most
               of the site reads higher or lower on one date and that ground was
               not worked, tick the box to take the difference out; surveying
-              both flights to the same ground control avoids it.
+              both flights to the same ground control avoids it. Clients see
+              this button only on sites where you switch it on, under{" "}
+              <UI>What clients can use</UI> on the site's Manage page.
             </li>
             <li>
               A <UI>Markups and measurements</UI> switch under Layers, in 2D and 3D.

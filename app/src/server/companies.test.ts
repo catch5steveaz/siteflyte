@@ -50,6 +50,18 @@ describe("a company link", () => {
         expect((await get(`/c/${TOKEN}/${code}${rest}`)).status).toBe(404);
   });
 
+  it("shows cut / fill only on the sites where it is switched on; staff always have it", async () => {
+    const cutFill = async (path: string, user: typeof STAFF | null = null) =>
+      ((await (await get(path, {}, user)).json()) as { cutFill: boolean }).cutFill;
+    await sql(`INSERT INTO share_links (id, site_code, token_hash, label, mode, created_by) VALUES ('s1', 'GFT4', ?, 'Super', 'edit', 'x')`, await hashToken("S".repeat(32)));
+    const links = [`/c/${TOKEN}/gft4/data/site.json`, `/s/${"S".repeat(32)}/data/site.json`];
+    for (const l of links) expect(await cutFill(l)).toBe(false);
+    expect(await cutFill("/data/gft4/site.json", STAFF)).toBe(true);
+    await sql(`UPDATE sites SET client_cut_fill = 1 WHERE code = 'GFT4'`);
+    for (const l of links) expect(await cutFill(l)).toBe(true);
+    expect(await cutFill(`/c/${TOKEN}/gft3/data/site.json`)).toBe(false);
+  });
+
   it("never manages anything", async () => {
     expect(((await (await get(`/c/${TOKEN}/gft4/data/site.json`)).json()) as { manage: boolean }).manage).toBe(false);
     expect((await put(file("gft4").replace("/data/gft4", `/c/${TOKEN}/gft4/data`), "x", null)).status).toBe(403);
