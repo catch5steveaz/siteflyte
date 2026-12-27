@@ -15,6 +15,7 @@ import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import * as schema from "@/db/schema";
 import { removeJob } from "./flights";
+import { siteKey } from "./materials";
 import { CLOSED_MESSAGE, dbTime } from "./siteClosed";
 import { hasLiveFlight } from "./siteCrs";
 import { deletePrefix, Refused } from "./trash";
@@ -101,6 +102,7 @@ export async function removeSite(env: Env, site: string, by: string, now = new D
     ...["flight_jobs", "deleted_flights", "panoramas", "overlays", "project_coords", "markups", "photo_issues", "site_reports", "share_links", "site_views", "report_opens", "site_members", "usage_cache"].map(
       (table) => env.DB.prepare(`DELETE FROM ${table} WHERE site_code = ?1 AND ${gone}`).bind(code),
     ),
+    env.DB.prepare(`DELETE FROM material_lists WHERE owner = ?2 AND ${gone}`).bind(code, siteKey(code)),
   ]);
   if (!removed.results.length) {
     const left = await removeBlockers(env, code);

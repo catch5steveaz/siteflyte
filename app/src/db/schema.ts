@@ -65,6 +65,8 @@ export const sites = sqliteTable("sites", {
   clientCutFill: integer("client_cut_fill", { mode: "boolean" }).notNull().default(false),
   // Whether share links get volumes while comparing two dates (the yards added and removed).
   clientCompareVolumes: integer("client_compare_volumes", { mode: "boolean" }).notNull().default(true),
+  // Whether share links see what stockpiles are worth (materials.ts); tons and volumes always show.
+  clientStockValues: integer("client_stock_values", { mode: "boolean" }).notNull().default(false),
   client: text("client"),
   // The site's coordinate system, set once (the first flight
   // upload claims it). All null until then. The claim is provisional until the job that
@@ -185,6 +187,19 @@ export const reportOpens = sqliteTable(
 // open the site. `geometry` is a GeoJSON LineString, Polygon or (Marker) Point in lon/lat.
 // `n` is the number shown on the map, per site. `by` is who made it, as shown
 // to viewers (a link's label, or the organization's name).
+// The materials stockpiles are labeled with: one list per company, or per site in no company
+// (src/server/materials.ts). `owner` is "c:<company id>" or "s:<SITE>"; `data` the list as JSON;
+// `rev` counts saves, so two people editing at once don't undo each other.
+export const materialLists = sqliteTable("material_lists", {
+  owner: text("owner").primaryKey(),
+  data: text("data").notNull(),
+  rev: integer("rev").notNull(),
+  updatedBy: text("updated_by").notNull(),
+  updatedAt: text("updated_at")
+    .notNull()
+    .default(sql`(current_timestamp)`),
+});
+
 export const markups = sqliteTable(
   "markups",
   {
@@ -202,6 +217,8 @@ export const markups = sqliteTable(
     // and opacity in percent (10-100).
     color: text("color").notNull().default(""),
     opacity: integer("opacity").notNull().default(100),
+    // What a Volume is made of: a material's id in the site's list (src/server/materials.ts), "" for none.
+    material: text("material").notNull().default(""),
     by: text("by").notNull(),
     // Who may change it besides the site's managers: "u:<user id>" or "s:<share link id>".
     // Null on markups made before 2026-12-07: only managers change those.

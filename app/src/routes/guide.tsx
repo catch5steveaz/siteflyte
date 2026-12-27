@@ -570,6 +570,17 @@ function Guide() {
           <H2 n={12}>What your client sees</H2>
           <ul className={list}>
             <li>
+              Stockpiles: draw round each one with <UI>Volume</UI>, then pick
+              its <UI>Material</UI> in the panel on the right. Its color, tons
+              and value follow. The list of materials is under{" "}
+              <UI>Materials</UI> on the map: each company has its own, used on
+              all of its sites, and only you and your team can change it.{" "}
+              <UI>Stockpile report (PDF)</UI> measures every one on the flight
+              you choose. Clients see materials, volumes and tons; they see
+              dollar values only where you switch them on, under{" "}
+              <UI>What clients can use</UI> on the site's Manage page.
+            </li>
+            <li>
               The site map with the orthomosaic over a satellite or topo
               basemap, with a date strip to move between flights.
             </li>

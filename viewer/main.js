@@ -36,6 +36,7 @@ import { showProjectPoints } from './drawinglayer.js';
 import { NO_FLIGHTS, flightWasUpdated, FLIGHT_UPDATED } from './flightfiles.js';
 import { threeDButton, threeDLink } from './threed.js';
 import { isLineKind, isMark, kindColor, listLabel, mapLabel, markerText, pinSvg } from './marks.js';
+import { DEFAULT_LIST, stockColor, stockLabel, setupMaterialPicker, setupStockButtons, openMaterials } from './stockpiles.js';
 import { setupNav2d, setupNavHelp } from './nav.js';
 import { setupFades, setupMarkupLayer, HIDDEN_NOTE } from './markuplayer.js';
 
@@ -201,11 +202,11 @@ const drawn = new VectorSource();
 const SAVED = '#ffcc00', SCRATCH = '#4fd1ff';
 const rgba = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})`;
 const styleCache = {}; // not `new Map()`: Map here is OpenLayers' map
-const lineStyle = (c, opacity = 1) => {
-  const key = `${c}|${opacity}`;
+const lineStyle = (c, opacity = 1, fill = 0.15) => {
+  const key = `${c}|${opacity}|${fill}`;
   styleCache[key] ??= new Style({
     stroke: new Stroke({ color: rgba(c, opacity), width: 2.5 }),
-    fill: new Fill({ color: rgba(c, 0.15 * opacity) }),
+    fill: new Fill({ color: rgba(c, fill * opacity) }),
     image: new CircleStyle({ radius: 4, fill: new Fill({ color: rgba(c, opacity) }) }),
   });
   return styleCache[key];
@@ -214,7 +215,12 @@ const measureStyle = lineStyle(SAVED);
 const scratchStyle = lineStyle(SCRATCH);
 let markupMode = 'local'; // 'edit' | 'view' from the portal; 'local' when there is no markup service (dev)
 const defaultColorOf = (f) => kindColor(f.get('kind'), f.get('saved') || markupMode !== 'view' ? SAVED : SCRATCH);
-const colorOf = (f) => f.get('color') || defaultColorOf(f);
+// Volumes can carry a material from the company's list, which then sets their color (stockpiles.js).
+let materials = DEFAULT_LIST, hovered = null;
+const stockOf = (f) => ({ kind: f.get('kind'), material: f.get('material'), color: f.get('color'), label: f.get('label'), saved: !!f.get('saved') });
+const colorOf = (f) => stockColor(materials, stockOf(f)) || defaultColorOf(f);
+// Volumes follow the list's "Show fill": off, they are outlines until the mouse is over them.
+const fillOf = (f) => (f.get('kind') !== 'Volume' ? 0.15 : materials.showFill || f === hovered || f === selected ? 0.35 : 0);
 const opacityOf = (f) => Math.min(100, Math.max(10, Number(f.get('opacity')) || 100)) / 100;
 // The sliders under Layers fade a whole kind at once, names included; the one being looked at stays as it is.
 const fadeOf = (f) => (f === selected ? 1 : fades(f.get('kind')));
@@ -227,7 +233,7 @@ const inkOn = (hex) => {
 // The label stays solid at any opacity so it can always be read.
 let selected = null; // the measurement open in the details panel
 const halo = new Style({ stroke: new Stroke({ color: '#ffffff', width: 7 }) });
-const markOf = (f) => ({ n: f.get('n'), kind: f.get('kind'), name: f.get('name'), label: f.get('label') });
+const markOf = (f) => ({ n: f.get('n'), kind: f.get('kind'), name: f.get('name'), label: stockLabel(materials, stockOf(f)) });
 // A marker is a pin with its name in a dark tag under the tip.
 const pinStyles = {};
 const tag = (text, offsetY, a) => new Style({
@@ -241,9 +247,9 @@ function markStyle(f) {
   pinStyles[key] ??= pinSvg(colorOf(f), on);
   return [new Style({ zIndex: on ? 7 : 6, image: new Icon({ src: pinStyles[key], anchor: [0.5, 39 / 40], opacity: opacityOf(f) * a }) }), tag(text, 16, a)];
 }
-const finishedStyle = (f) => isMark(f.get('kind')) ? markStyle(f) : [...(f === selected ? [halo] : []), lineStyle(colorOf(f), opacityOf(f) * fadeOf(f)), new Style({
+const finishedStyle = (f) => isMark(f.get('kind')) ? markStyle(f) : [...(f === selected ? [halo] : []), lineStyle(colorOf(f), opacityOf(f) * fadeOf(f), fillOf(f)), new Style({
   text: new Text({
-    text: `${f.get('n')}  ${f.get('name') ? `${f.get('name')} · ` : ''}${f.get('label')}`, font: 'bold 13px system-ui, sans-serif', overflow: true,
+    text: mapLabel(markOf(f)), font: 'bold 13px system-ui, sans-serif', overflow: true,
     fill: new Fill({ color: rgba(inkOn(colorOf(f)), fadeOf(f)) }), backgroundFill: new Fill({ color: rgba(colorOf(f), fadeOf(f)) }), padding: [2, 5, 1, 5],
     offsetY: f.getGeometry().getType() === 'LineString' ? -14 : 0,
   }),
@@ -592,6 +598,7 @@ async function commitModify(e) {
   if (f === selected) {
     $('d-detail').textContent = f.get('detail');
     if (kind === 'Volume') {
+      showMaterial(stockOf(f), materials, canEdit(f));
       lastVolumeRing = open.map((p) => [p[0], p[1]]);
       lastVolumeZ = vertexZFt(open, crs);
       lastVolumeFeature = f;
@@ -663,7 +670,7 @@ const rowText = (f) => listLabel(markOf(f));
 
 function savedFeature(m) {
   const f = geojson.readFeature({ type: 'Feature', geometry: m.geometry, properties: {} });
-  f.setProperties({ saved: true, id: m.id, n: m.n, kind: m.kind, label: m.label, detail: m.detail, name: m.name ?? '', description: m.description ?? '', color: m.color ?? '', opacity: m.opacity ?? 100, by: m.by, createdAt: m.createdAt, mine: m.mine });
+  f.setProperties({ saved: true, id: m.id, n: m.n, kind: m.kind, label: m.label, detail: m.detail, name: m.name ?? '', description: m.description ?? '', color: m.color ?? '', opacity: m.opacity ?? 100, material: m.material ?? '', by: m.by, createdAt: m.createdAt, mine: m.mine });
   return f;
 }
 
@@ -739,6 +746,7 @@ function renderMeasureList() {
   markupLayer.setCount(saved.length + mine.length);
   if (!markupLayer.on && rows.length) { const n = document.createElement('li'); n.className = 'note'; n.textContent = HIDDEN_NOTE; rows.unshift(n); }
   list.hidden = rows.length === 0;
+  updateStock({ volumes: saved.some((f) => f.get('kind') === 'Volume'), dir: flight.dir });
   list.replaceChildren(...rows);
 }
 
@@ -779,6 +787,7 @@ function openDetails(f) {
   $('d-profile').hidden = f.get('kind') !== 'Distance';
   if (profileOf && profileOf !== f) closeProfile();
   syncStyleControls(f);
+  showMaterial(stockOf(f), materials, editable);
   dStatus('');
   $('d-empty').hidden = true;
   $('d-body').hidden = false;
@@ -880,6 +889,37 @@ async function flushDetails() {
   } catch (e) {
     if (selected === f) dStatus(`Not saved: ${e.message}`);
   }
+}
+
+// What a Volume is made of, and the list to pick from (staff change it; it comes with the markups).
+const manageMaterials = site.markups === 'edit' && site.manage ? () => openMaterials({
+  list: materials,
+  used: (id) => finished().filter((f) => f.get('material') === id).length,
+  save: (list) => api(`${MARKUPS_URL}/materials`, { method: 'PUT', body: JSON.stringify(list) }),
+  changed: (list) => { materials = list; restock(); },
+}) : null;
+const updateStock = setupStockButtons($, { onManage: manageMaterials });
+const showMaterial = setupMaterialPicker($, { onManage: manageMaterials, onPick: async (material) => {
+  const f = selected;
+  if (!f || !canEdit(f)) return;
+  const was = f.get('material') ?? '';
+  f.set('material', material);
+  restock();
+  if (!isSaved(f)) { saveScratch(); dStatus('Saved in this browser.'); return; }
+  dStatus('Saving…');
+  try {
+    await api(`${MARKUPS_URL}/${f.get('id')}`, { method: 'PATCH', body: JSON.stringify({ material }) });
+    if (selected === f) dStatus('Saved.');
+  } catch (e) {
+    f.set('material', was);
+    restock();
+    if (selected === f) dStatus(`Not saved: ${e.message}`);
+  }
+} });
+function restock() {
+  renderMeasureList();
+  measures.changed();
+  if (selected) { syncStyleControls(selected); showMaterial(stockOf(selected), materials, canEdit(selected)); }
 }
 
 // Color and opacity: shown on the map at once, saved after a short pause (the slider sends many changes).
@@ -986,8 +1026,9 @@ map.on('singleclick', (e) => {
 map.on('pointermove', (e) => {
   if (draw || e.dragging) return;
   if (tool === 'Point') { map.getTargetElement().style.cursor = 'crosshair'; return; }
-  const onPin = panos.hover(e.pixel);
-  map.getTargetElement().style.cursor = onPin || markupAt(e.pixel) || plans.shapeAt(e.pixel) ? 'pointer' : '';
+  const onPin = panos.hover(e.pixel), over = markupAt(e.pixel) ?? null;
+  if (over !== hovered) { hovered = over; if (!materials.showFill) measures.changed(); }
+  map.getTargetElement().style.cursor = onPin || over || plans.shapeAt(e.pixel) ? 'pointer' : '';
 });
 
 // Scratch measurements (not saved to the portal) persist in this browser, per site.
@@ -1004,6 +1045,7 @@ drawn.on(['addfeature', 'removefeature', 'clear'], () => { renderMeasureList(); 
 
 async function loadSavedMarkups() {
   const data = await api(MARKUPS_URL);
+  materials = data.materials ?? DEFAULT_LIST;
   const keepId = selected && isSaved(selected) ? selected.get('id') : null;
   const typing = document.activeElement === $('d-name') || document.activeElement === $('d-desc');
   restoring = true;
@@ -1014,6 +1056,7 @@ async function loadSavedMarkups() {
       // Keep the open feature object; take the latest text unless it's being typed in.
       if (!typing && !pendingSave) selected.setProperties({ name: f.get('name'), description: f.get('description') });
       if (!pendingStyle) selected.setProperties({ color: f.get('color'), opacity: f.get('opacity') });
+      selected.set('material', f.get('material'));
     } else drawn.addFeature(f);
   }
   if (keepId && !fresh.some((f) => f.get('id') === keepId)) drawn.removeFeature(selected);

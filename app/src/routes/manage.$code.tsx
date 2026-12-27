@@ -335,6 +335,12 @@ function ManagePanel({ code, data }: { code: string; data: Loaded }) {
               value={data.site.clientCompareVolumes}
               changeAction={(on) => run(() => setClientTools({ data: { code, compareVolumes: on } }))}
             />
+            <Switch
+              label="Stockpile dollar values"
+              description="What each stockpile is worth, on the map and in the stockpile report. Clients always see its material, volume and tons."
+              value={data.site.clientStockValues}
+              changeAction={(on) => run(() => setClientTools({ data: { code, stockValues: on } }))}
+            />
           </VStack>
         </Card>
       </Block>

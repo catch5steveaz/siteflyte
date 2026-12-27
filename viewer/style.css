@@ -59,6 +59,41 @@ body { display:grid; grid-template: "top top" 44px "tl tl" auto "panel map" 1fr 
 .cmp-pick { display:flex !important; gap:8px; align-items:center; }
 .cmp-pick select { flex:1; background:#262b33; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:5px; }
 .cmp-on .tools { margin-top:6px; }
+/* Stockpiles: the buttons under the list, the material picker, and the Materials panel */
+.stock { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+.stock button, .stock a { background:#262b33; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:5px 10px; font:inherit; text-decoration:none; cursor:pointer; }
+.stock button:hover, .stock a:hover { background:#3a404a; }
+body.no-measure .stock { display:none !important; }
+.d-pick { display:flex; gap:6px; margin-top:3px; }
+.d-pick select { flex:1; min-width:0; background:#262b33; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px; font:inherit; }
+.d-pick button { background:#262b33; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:5px 10px; cursor:pointer; white-space:nowrap; }
+#d-stock { font-weight:600; }
+.mat-dialog { width:min(460px, calc(100vw - 24px)); }
+.mat-dialog p { margin:0; }
+.mat-dialog input[type=color] { width:44px; height:28px; padding:2px; background:#262b33; border:1px solid var(--line); border-radius:6px; vertical-align:middle; }
+.mat-dialog input:not([type=color]):not([type=checkbox]) { background:#262b33; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 8px; font:inherit; }
+.mat-dialog .mat-cur { width:64px; }
+.mat-dialog input:disabled { opacity:.45; }
+.mat-head { display:flex; justify-content:space-between; align-items:center; }
+.mat-head h2 { margin:0; font-size:17px; }
+.mat-set { display:flex; flex-wrap:wrap; gap:8px 18px; align-items:center; }
+.mat-bar { display:flex; gap:8px; }
+.mat-bar input { flex:1; min-width:0; }
+.mat-form { display:grid; gap:8px; padding:10px; border:1px solid var(--accent); border-radius:8px; }
+.mat-form label { display:flex; gap:8px; align-items:center; }
+.mat-form [name=name] { flex:1; min-width:0; }
+.mat-opt span { margin-left:auto; }
+.mat-opt input[type=number] { width:96px; }
+.mat-per { font-style:normal; }
+.mat-act { display:flex; gap:8px; }
+.mat-msg:empty { display:none; }
+.mat-list { list-style:none; margin:0; padding:0; overflow:auto; max-height:40vh; }
+.mat-list li { display:flex; align-items:center; gap:10px; padding:8px 2px; border-top:1px solid var(--line); }
+.mat-list li > i { width:20px; height:20px; border-radius:4px; border:1px solid rgba(255,255,255,.25); flex:none; }
+.mat-list li > div { flex:1; min-width:0; overflow-wrap:anywhere; }
+.mat-list small { display:block; color:var(--muted); }
+.mat-list button { background:none; border:0; color:var(--accent); padding:6px; border-radius:6px; cursor:pointer; line-height:0; }
+.mat-list button:hover { background:#3a404a; }
 /* Cut / fill between two dates */
 #cutfill-open { margin-top:6px; }
 .cutfill { display:grid; gap:8px; margin-top:12px; font-size:13px; }

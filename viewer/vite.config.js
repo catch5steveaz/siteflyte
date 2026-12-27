@@ -151,6 +151,7 @@ function devOverlays() {
 function devMarkups() {
   let rows = [];
   let n = 0;
+  let materials = { currency: '$', undefinedColor: '#ffcc00', showFill: true, items: [], rev: 0, company: 'Dev company' };
   const modeOf = (req) => new URL(req.headers.referer ?? 'http://x/', 'http://x').searchParams.get('markups');
   return {
     name: 'dev-markups',
@@ -161,12 +162,18 @@ function devMarkups() {
         const send = (status, body) => { res.statusCode = status; res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(body)); };
         if (url.pathname === '/demo/site.json' && mode) {
           const site = JSON.parse(readFileSync(new URL('../data/demo/site.json', import.meta.url), 'utf8'));
-          return send(200, { ...site, markups: mode });
+          return send(200, { ...site, markups: mode, manage: mode === 'edit' });
         }
-        const m = /^\/demo\/markups(?:\/([0-9a-f-]{36}))?$/.exec(url.pathname);
+        const m = /^\/demo\/markups(?:\/([0-9a-f-]{36}|materials))?$/.exec(url.pathname);
         if (!m || !mode) return next();
-        if (req.method === 'GET') return send(200, { canEdit: mode === 'edit', markups: rows });
+        if (req.method === 'GET') return send(200, { canEdit: mode === 'edit', markups: rows, materials });
         if (mode !== 'edit') { res.statusCode = 403; return res.end("This link can't change markups."); }
+        if (req.method === 'PUT' && m[1] === 'materials') {
+          let body = '';
+          req.on('data', (c) => { body += c; });
+          req.on('end', () => { materials = { ...materials, ...JSON.parse(body), rev: materials.rev + 1 }; send(200, materials); });
+          return;
+        }
         if (req.method === 'DELETE') { rows = rows.filter((r) => r.id !== m[1]); return send(200, { ok: true }); }
         if (req.method === 'PATCH') {
           let body = '';
@@ -179,6 +186,7 @@ function devMarkups() {
             if (typeof b.description === 'string') row.description = b.description.trim();
             if (typeof b.color === 'string') row.color = b.color;
             if (typeof b.opacity === 'number') row.opacity = b.opacity;
+            if (typeof b.material === 'string') row.material = b.material;
             if (b.geometry) Object.assign(row, { geometry: b.geometry, label: b.label, detail: b.detail });
             send(200, { id: row.id, name: row.name, description: row.description, color: row.color, opacity: row.opacity, label: row.label, detail: row.detail, geometry: row.geometry });
           });
@@ -243,5 +251,5 @@ export default defineConfig(({ command }) => ({
   server: { fs: { strict: false } },
   plugins: command === 'build' ? [psvThree(), shipDecoders()] : [psvThree(), shipDecoders(), devMarkups(), devPanoramas(), devOverlays()],
   optimizeDeps: { esbuildOptions: { plugins: [psvThreeEsbuild] } },
-  build: { rollupOptions: { input: { main: 'map.html', three: '3d.html', handover: 'handover.html', photos: 'photos.html', report: 'report.html', sites: 'sites.html', reports: 'reports.html' } } },
+  build: { rollupOptions: { input: { main: 'map.html', three: '3d.html', handover: 'handover.html', photos: 'photos.html', report: 'report.html', stockpiles: 'stockpiles.html', sites: 'sites.html', reports: 'reports.html' } } },
 }));

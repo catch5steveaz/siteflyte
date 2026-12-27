@@ -3,17 +3,21 @@ import { drizzle } from "drizzle-orm/d1";
 import * as schema from "@/db/schema";
 import { fromOwnPage, readJson } from "./http";
 import { softDelete } from "./itemTrash";
+import { MATERIAL_ID, materialsFor, parseMaterials, saveMaterials } from "./materials";
 
 /*
  * A site's saved markups, shared by everyone who can open the site.
  *
  *   GET    <base>/markups        everyone who can open the site
  *   POST   <base>/markups        editors only: one new markup, numbered here
- *   PATCH  <base>/markups/<id>   editors only: { name?, description?, color?, opacity? },
+ *   PATCH  <base>/markups/<id>   editors only: { name?, description?, color?, opacity?, material? },
  *                                and/or a new shape: { geometry, label, detail } together
  *   DELETE <base>/markups/<id>   editors only. The markup is hidden from everyone, and an owner
  *                                can restore it for 30 days (src/server/itemTrash.ts), whoever
  *                                deleted it, a share link included.
+ *
+ *   PUT    <base>/markups/materials  staff only: the materials stockpiles are labeled with, which
+ *                                come with the markups (src/server/materials.ts)
  *
  * <base> is /data/<code> (signed-in members and admins: editors) or
  * /s/<token>/data (share links: editors only when the link's mode is "edit").
@@ -75,6 +79,7 @@ export async function handleMarkups(
         description: schema.markups.description,
         color: schema.markups.color,
         opacity: schema.markups.opacity,
+        material: schema.markups.material,
         by: schema.markups.by,
         owner: schema.markups.owner,
         createdAt: schema.markups.createdAt,
@@ -86,6 +91,7 @@ export async function handleMarkups(
     const viaShareLink = access.owner.startsWith("s:");
     return json({
       canEdit: access.canEdit,
+      materials: await materialsFor(env.DB, site, access.manage),
       // `mine`: this caller may change it. The owner key itself stays on the server.
       markups: rows.map(({ owner, ...r }) => ({
         ...r,
@@ -94,6 +100,20 @@ export async function handleMarkups(
         mine: mayChange(access, owner),
       })),
     });
+  }
+
+  if (request.method === "PUT" && rest.length === 1 && rest[0] === "materials") {
+    if (!access.manage) return text("Only the site's staff can change its materials.", 403);
+    if (!fromOwnPage(request)) return text("Forbidden", 403);
+    const body = await readJson(request, 64 * 1024);
+    if (body instanceof Response) return body;
+    const list = parseMaterials(body);
+    const rev = (body as { rev?: unknown } | null)?.rev;
+    if (!list || typeof rev !== "number" || !Number.isInteger(rev) || rev < 0)
+      return text("Not a valid list of materials.", 400);
+    if (!(await saveMaterials(env.DB, site, list, rev, access.by)))
+      return text("Someone else just changed these materials. Reload the page to see their change, then make yours.", 409);
+    return json(await materialsFor(env.DB, site, true));
   }
 
   if (!["POST", "PATCH", "DELETE"].includes(request.method))
@@ -139,6 +159,7 @@ export async function handleMarkups(
           description: schema.markups.description,
           color: schema.markups.color,
           opacity: schema.markups.opacity,
+          material: schema.markups.material,
           label: schema.markups.label,
           detail: schema.markups.detail,
           geometry: schema.markups.geometry,
@@ -180,6 +201,7 @@ export async function handleMarkups(
     description: extra.description ?? "",
     color: extra.color ?? "",
     opacity: extra.opacity ?? 100,
+    material: extra.material ?? "",
     by: access.by,
     owner: access.owner,
   };
@@ -190,9 +212,9 @@ export async function handleMarkups(
 }
 
 
-type Editable = { name?: string; description?: string; color?: string; opacity?: number };
+type Editable = { name?: string; description?: string; color?: string; opacity?: number; material?: string };
 
-/** The optional name, description, color and opacity; null when any is the wrong type or out of range. */
+/** The optional name, description, color, opacity and material; null when any is the wrong type or out of range. */
 function parseText(body: unknown): Editable | null {
   if (!body || typeof body !== "object") return null;
   const b = body as Record<string, unknown>;
@@ -206,6 +228,10 @@ function parseText(body: unknown): Editable | null {
     if (typeof b.opacity !== "number" || !Number.isInteger(b.opacity) || b.opacity < 10 || b.opacity > 100)
       return null;
     out.opacity = b.opacity;
+  }
+  if (b.material !== undefined) {
+    if (typeof b.material !== "string" || (b.material !== "" && !MATERIAL_ID.test(b.material))) return null;
+    out.material = b.material;
   }
   if (b.name !== undefined) {
     if (typeof b.name !== "string" || b.name.trim().length > MAX_NAME) return null;

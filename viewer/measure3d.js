@@ -11,6 +11,7 @@ import { Line2 } from 'three/examples/jsm/lines/Line2.js';
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import proj4 from 'proj4';
+import { DEFAULT_LIST, stockColor, stockLabel, setupMaterialPicker, setupStockButtons, openMaterials } from './stockpiles.js';
 import { sampleHeights, profileAlong } from './volume.js';
 import { renderProfile } from './profile.js';
 import { fmt, planarLength, planarArea, distanceText, areaText, vertexZFt, pointText } from './measure.js';
@@ -34,6 +35,7 @@ export function setupMeasure3d({ instance, site, siteDef, view, sets, flightFile
   const markups = [];
   let scratchCount = 0;
   let selected = null;
+  let materials = DEFAULT_LIST; // what volumes can be labeled with, as in 2D (stockpiles.js)
   const markupLayer = setupMarkupLayer({
     dataBase, toggle: $('lyr-markups'), count: $('markup-count'),
     changed: () => {
@@ -120,13 +122,14 @@ export function setupMeasure3d({ instance, site, siteDef, view, sets, flightFile
     }
   });
 
-  const colorOf = (m) => m.color || kindColor(m.kind, m.saved || mode !== 'view' ? SAVED : SCRATCH);
+  const colorOf = (m) => stockColor(materials, m) || kindColor(m.kind, m.saved || mode !== 'view' ? SAVED : SCRATCH);
   const opacityOf = (m) => Math.min(100, Math.max(10, Number(m.opacity) || 100)) / 100;
   const inkOn = (hex) => {
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
     return 0.299 * r + 0.587 * g + 0.114 * b > 140 ? '#14171c' : '#ffffff';
   };
 
+  const named = (m) => ({ ...m, label: stockLabel(materials, m) });
   function paint(m) {
     if (!markupLayer.shows(m === selected)) { unpaint(m); return; }
     dispose(m.obj);
@@ -148,7 +151,7 @@ export function setupMeasure3d({ instance, site, siteDef, view, sets, flightFile
       m.labelEl.onclick = () => openDetails(m);
       labelLayer.append(m.labelEl);
     }
-    m.labelEl.textContent = mapLabel(m);
+    m.labelEl.textContent = mapLabel(named(m));
     if (m.kind === 'Line' && !m.name) m.anchor = null; // a line without a name has no label
     m.labelEl.style.background = colorOf(m);
     m.labelEl.style.color = inkOn(colorOf(m));
@@ -199,7 +202,7 @@ export function setupMeasure3d({ instance, site, siteDef, view, sets, flightFile
     const picked = c.length > 0 && c.every((p) => Number.isFinite(p[2]));
     const pts = c.map((p) => { const [x, y] = toSite(p); return [x, y, picked ? p[2] : NaN]; });
     return { saved: true, id: s.id, n: s.n, kind: s.kind, label: s.label, detail: s.detail, name: s.name ?? '', description: s.description ?? '',
-      color: s.color ?? '', opacity: s.opacity ?? 100, by: s.by, createdAt: s.createdAt, mine: s.mine, pts, picked };
+      color: s.color ?? '', opacity: s.opacity ?? 100, material: s.material ?? '', by: s.by, createdAt: s.createdAt, mine: s.mine, pts, picked };
   }
   // Markups drawn in 2D have no heights: lay their points on this flight's DSM.
   async function drape(list) {
@@ -217,6 +220,7 @@ export function setupMeasure3d({ instance, site, siteDef, view, sets, flightFile
   }
   async function loadSaved() {
     const data = await api(MARKUPS_URL);
+    materials = data.materials ?? DEFAULT_LIST;
     const keep = selected?.saved ? selected.id : null;
     for (const m of markups.filter((x) => x.saved)) unpaint(m);
     const scratch = markups.filter((x) => !x.saved);
@@ -383,7 +387,7 @@ export function setupMeasure3d({ instance, site, siteDef, view, sets, flightFile
     if (profileOf === m) openProfile(m);
     if (selected === m) {
       $('d-detail').textContent = m.detail;
-      if (m.kind === 'Volume') { lastVolume = { ring: m.pts.map((p) => [p[0], p[1]]), z: vertexZFt(m.pts, siteDef) }; runVolume(); }
+      if (m.kind === 'Volume') { showMaterial(m, materials, canEdit(m)); lastVolume = { ring: m.pts.map((p) => [p[0], p[1]]), z: vertexZFt(m.pts, siteDef) }; runVolume(); }
       else result(m.detail);
     }
   }
@@ -509,7 +513,7 @@ export function setupMeasure3d({ instance, site, siteDef, view, sets, flightFile
 
   // ---------- list and details (as in 2D)
   const canEdit = (m) => (m.saved ? mode === 'edit' && m.mine !== false : true); // `mine`: see main.js
-  const rowText = listLabel;
+  const rowText = (m) => listLabel(named(m));
   const byNumber = (a, b) => (Number(a.n) || 1e9) - (Number(b.n) || 1e9);
   function row(m, canRemove) {
     const li = document.createElement('li');
@@ -544,6 +548,7 @@ export function setupMeasure3d({ instance, site, siteDef, view, sets, flightFile
     markupLayer.setCount(markups.length);
     if (!markupLayer.on && rows.length) { const n = document.createElement('li'); n.className = 'note'; n.textContent = HIDDEN_NOTE; rows.unshift(n); }
     $('measure-list').hidden = rows.length === 0;
+    updateStock({ volumes: saved.some((m) => m.kind === 'Volume'), dir: shown.dir });
     $('measure-list').replaceChildren(...rows);
     for (const m of markups) m.labelEl?.classList.toggle('selected', m === selected);
   }
@@ -606,6 +611,7 @@ export function setupMeasure3d({ instance, site, siteDef, view, sets, flightFile
     $('d-profile').hidden = m.kind !== 'Distance';
     if (profileOf && profileOf !== m) closeProfile();
     syncStyle(m);
+    showMaterial(m, materials, editable);
     dStatus('');
     $('d-empty').hidden = true;
     $('d-body').hidden = false;
@@ -669,6 +675,33 @@ export function setupMeasure3d({ instance, site, siteDef, view, sets, flightFile
       if (selected === m) dStatus('Saved.');
     } catch (e) { if (selected === m) dStatus(`Not saved: ${e.message}`); }
   }
+  // What a Volume is made of, as in 2D.
+  const manageMaterials = site.markups === 'edit' && site.manage ? () => openMaterials({
+    list: materials,
+    used: (id) => markups.filter((m) => m.material === id).length,
+    save: (list) => api(`${MARKUPS_URL}/materials`, { method: 'PUT', body: JSON.stringify(list) }),
+    changed: (list) => { materials = list; restock(); },
+  }) : null;
+  const updateStock = setupStockButtons($, { onManage: manageMaterials });
+  const showMaterial = setupMaterialPicker($, { onManage: manageMaterials, onPick: async (material) => {
+    const m = selected;
+    if (!m || !canEdit(m)) return;
+    const was = m.material ?? '';
+    m.material = material;
+    restock();
+    if (!m.saved) { dStatus('Kept on this page.'); return; }
+    dStatus('Saving…');
+    try {
+      await api(`${MARKUPS_URL}/${m.id}`, { method: 'PATCH', body: JSON.stringify({ material }) });
+      if (selected === m) dStatus('Saved.');
+    } catch (e) { m.material = was; restock(); if (selected === m) dStatus(`Not saved: ${e.message}`); }
+  } });
+  function restock() {
+    markups.filter((m) => m.kind === 'Volume').forEach(paint);
+    renderList();
+    if (selected) { syncStyle(selected); showMaterial(selected, materials, canEdit(selected)); }
+  }
+
   function setStyle(patch) {
     const m = selected;
     if (!m || !canEdit(m)) return;

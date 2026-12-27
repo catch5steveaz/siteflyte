@@ -8,6 +8,7 @@ import { companies, shareLinks, siteEvents, sites } from "@/db/schema";
 import { isOwner, siteAccess } from "@/server/access";
 import { requireCompany } from "@/server/companies";
 import { hashToken, listFlights, newShareToken, shareExpiry } from "@/server/data";
+import { takeListAlong } from "@/server/materials";
 import type { AppUser } from "@/server/session";
 import { dbTime, setSiteClosed } from "@/server/siteClosed";
 import { listDeletedItems, purgeItem, restoreItem } from "@/server/itemTrash";
@@ -134,23 +135,25 @@ export const updateSite = createServerFn({ method: "POST" })
   .handler(async ({ data, context: { user } }) => {
     await requireManager(user, data.code);
     if (data.companyId) await requireCompany(env.DB, data.companyId);
+    const before = await db.query.sites.findFirst({ where: eq(sites.code, data.code.toUpperCase()) });
     await db
       .update(sites)
       .set({ name: data.name, companyId: data.companyId, place: data.place })
       .where(eq(sites.code, data.code.toUpperCase()));
+    if (data.companyId && !before?.companyId) await takeListAlong(env.DB, data.code, data.companyId);
     return { ok: true };
   });
 
 /** What this site's share links (and its company's) can use: only the switches sent change. */
 export const setClientTools = createServerFn({ method: "POST" })
   .middleware([ensureUserMiddleware])
-  .validator(codeInput.extend({ cutFill: z.boolean().optional(), compareVolumes: z.boolean().optional() }))
+  .validator(codeInput.extend({ cutFill: z.boolean().optional(), compareVolumes: z.boolean().optional(), stockValues: z.boolean().optional() }))
   .handler(async ({ data, context: { user } }) => {
     await requireManager(user, data.code);
-    if (data.cutFill === undefined && data.compareVolumes === undefined) return { ok: true };
+    if (Object.values({ ...data, code: undefined }).every((v) => v === undefined)) return { ok: true };
     await db
       .update(sites)
-      .set({ clientCutFill: data.cutFill, clientCompareVolumes: data.compareVolumes })
+      .set({ clientCutFill: data.cutFill, clientCompareVolumes: data.compareVolumes, clientStockValues: data.stockValues })
       .where(eq(sites.code, data.code.toUpperCase()));
     return { ok: true };
   });
@@ -173,7 +176,7 @@ export const getSite = createServerFn()
       manage,
       // Only an owner may close or reopen a site.
       owner: isOwner(user),
-      site: { code: site.code, name: site.name, client: site.client, companyId: site.companyId, place: site.place, closedAt: site.closedAt, clientCutFill: site.clientCutFill, clientCompareVolumes: site.clientCompareVolumes },
+      site: { code: site.code, name: site.name, client: site.client, companyId: site.companyId, place: site.place, closedAt: site.closedAt, clientCutFill: site.clientCutFill, clientCompareVolumes: site.clientCompareVolumes, clientStockValues: site.clientStockValues },
       companies: await db.select({ id: companies.id, name: companies.name }).from(companies).orderBy(asc(companies.name)),
       flights: flights.map((f) => ({
         dir: String(f.dir),

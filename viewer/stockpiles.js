@@ -1,0 +1,117 @@
+// Stockpiles: Volume markups labeled with a material from the company's list (the app's
+// src/server/materials.ts). Color, wording and quantities, shared by 2D, 3D and the stockpile report.
+// The top half is plain functions; the DOM helpers at the bottom are what 2D and 3D have in common.
+import { fmt } from './measure.js';
+
+export const DEFAULT_LIST = { currency: '$', undefinedColor: '#ffcc00', showFill: true, items: [] };
+
+/** The material with this id, or null: never picked, deleted since, or another company's. */
+export const materialOf = (list, id) => (id ? list.items.find((m) => m.id === id) ?? null : null);
+
+/** A markup's color before the page's own default: the material's, else its own, else the "undefined" one. */
+export function stockColor(list, { kind, material, color, saved }) {
+  if (kind !== 'Volume') return color || '';
+  return materialOf(list, material)?.color || color || (saved ? list.undefinedColor : '') || '';
+}
+
+/** "Volume · 12.3 yd³ cut" → "Gravel · 12.3 yd³ cut" once it has a material. */
+export function stockLabel(list, { kind, material, label }) {
+  const m = kind === 'Volume' ? materialOf(list, material) : null;
+  return m ? String(label).replace(/^Volume/, () => m.name) : label;
+}
+
+/** The yd³ in a Volume's label (written by measurerun.js volumeMarkupLabel); NaN when there is none. */
+export const labelYd3 = (label) => Number(/(-?[\d,]*\.?\d+) yd³/.exec(String(label))?.[1].replaceAll(',', '') ?? NaN);
+
+/**
+ * The volume to report for a saved one on the flight of `date`, given what it measures there now.
+ * On the flight it was saved on, that is the number the map shows: saving rounds the corners, so
+ * measuring again differs by a hair. `changed` is the map's number when it is well off (the flight was
+ * replaced since), and then the new one counts.
+ */
+export function reportYd3({ label, detail }, date, now) {
+  const map = labelYd3(label);
+  if (!String(detail).startsWith(`Volume · ${date} — `) || !Number.isFinite(map)) return { yd3: now };
+  return Math.abs(map - now) <= Math.max(15, 0.03 * now) ? { yd3: map } : { yd3: now, changed: map };
+}
+
+/** Tons and worth of this many yd³ of a material; null where the material doesn't say. */
+export function worth(yd3, m) {
+  const tons = m?.density ? yd3 * m.density : null;
+  return { tons, value: tons !== null && m.value ? tons * m.value : null };
+}
+
+/** "$1,234" or "1,234 USD". */
+export const money = (currency, v, digits = 0) => (/^[a-z]/i.test(currency) ? `${fmt(v, digits)} ${currency}` : `${currency}${fmt(v, digits)}`);
+
+/** What the details panel says under a labeled stockpile; '' without a material. */
+export function stockText(list, { material, label }) {
+  const m = materialOf(list, material), yd3 = labelYd3(label);
+  if (!m || !Number.isFinite(yd3)) return '';
+  const { tons, value } = worth(yd3, m);
+  if (tons === null) return `${m.name}: no density set, so no tons.`;
+  return `${m.name}: ${fmt(tons, 0)} tons at ${fmt(m.density)} tons/yd³` + (value === null ? '' : `\nWorth ${money(list.currency, value)} at ${money(list.currency, m.value, 2)} per ton`);
+}
+
+/**
+ * The report's sums, by material and over all. `piles`: [{ yd3, material (or null) }]. A sum of tons or
+ * value covers the piles that have one; `noTons` counts those that don't.
+ */
+export function totals(piles) {
+  const groups = new Map();
+  for (const p of piles) {
+    const key = p.material?.id ?? '';
+    const g = groups.get(key) ?? { material: p.material ?? null, count: 0, yd3: 0, tons: null, value: null };
+    const w = worth(p.yd3, p.material);
+    g.count++; g.yd3 += p.yd3;
+    if (w.tons !== null) g.tons = (g.tons ?? 0) + w.tons;
+    if (w.value !== null) g.value = (g.value ?? 0) + w.value;
+    groups.set(key, g);
+  }
+  // By name, undefined last.
+  const rows = [...groups.values()].sort((a, b) => !a.material - !b.material || (a.material?.name ?? '').localeCompare(b.material?.name ?? ''));
+  const sum = (k) => rows.reduce((s, g) => (g[k] === null ? s : (s ?? 0) + g[k]), null);
+  return { rows, count: piles.length, yd3: sum('yd3') ?? 0, tons: sum('tons'), value: sum('value'), noTons: piles.filter((p) => !p.material?.density).length };
+}
+
+// ---------- the same in 2D and 3D
+
+/**
+ * The "Material" picker in the details panel. `onPick(id)` when one is chosen, `onManage()` for the
+ * list itself (null when this viewer may not change it). Returns show(markup, list, editable).
+ */
+export function setupMaterialPicker($, { onPick, onManage }) {
+  const pick = $('d-material');
+  pick.onchange = () => onPick(pick.value);
+  $('d-materials').hidden = !onManage;
+  $('d-materials').onclick = onManage;
+  return (m, list, editable) => {
+    const isVol = m.kind === 'Volume', mat = isVol ? materialOf(list, m.material) : null;
+    $('d-material-wrap').hidden = !isVol || !editable || (!list.items.length && !onManage);
+    pick.replaceChildren(new Option('Undefined', ''), ...[...list.items].sort((a, b) => a.name.localeCompare(b.name)).map((i) => new Option(i.name, i.id)));
+    pick.value = mat?.id ?? '';
+    pick.disabled = !list.items.length;
+    $('d-colors').hidden = !!mat;
+    $('d-colors-label').textContent = mat ? `Color: set by ${mat.name}` : 'Color';
+    const text = isVol ? stockText(list, m) : '';
+    $('d-stock').textContent = text;
+    $('d-stock').hidden = !text;
+  };
+}
+
+/** The Stockpiles buttons under the list of measurements. Returns update({ volumes, dir }). */
+export function setupStockButtons($, { onManage }) {
+  $('stock-materials').hidden = !onManage;
+  $('stock-materials').onclick = onManage;
+  return ({ volumes, dir }) => {
+    $('stock').hidden = !volumes && !onManage;
+    $('stock-report').hidden = !volumes;
+    $('stock-report').href = `./stockpiles.html${location.search}#${dir}`;
+  };
+}
+
+/** Opens the materials panel (materialspanel.js, loaded when first used). */
+export async function openMaterials(args) {
+  const { showMaterials } = await import('./materialspanel.js');
+  showMaterials(args);
+}

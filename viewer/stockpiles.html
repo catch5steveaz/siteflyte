@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Stockpile report · Top Flight Aerial</title>
+  <link rel="icon" href="/favicon.ico" sizes="48x48" />
+  <link rel="icon" href="/favicon.png" type="image/png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <style>
+    @page { size: Letter; margin: 0.6in; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: #eef0f3; color: #1a1f29; font: 10.5pt/1.45 "Segoe UI", system-ui, Arial, sans-serif; }
+    .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; padding: 10px; font-size: 14px; }
+    .bar button { background: #14407A; color: #fff; border: 0; border-radius: 6px; padding: 8px 16px; font: 600 14px system-ui, sans-serif; cursor: pointer; }
+    .bar button:disabled { opacity: .55; }
+    .bar a { color: #14407A; }
+    .bar select { padding: 6px; font: inherit; }
+    #sheet { background: #fff; max-width: 8.5in; margin: 0 auto 24px; padding: 0.6in; box-shadow: 0 1px 6px rgba(0,0,0,.15); }
+    .head { display: flow-root; border-bottom: 3px solid #011A36; padding-bottom: 8px; }
+    .head img { float: right; height: 0.95in; }
+    .org { color: #C4120E; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; font-size: 10pt; }
+    h1 { margin: 2px 0; font-size: 21pt; color: #011A36; line-height: 1.15; }
+    .sub { color: #4a5260; }
+    .counts { display: flex; gap: 8px; margin: 14px 0 16px; }
+    .counts div { flex: 1; border: 1px solid #cfd5dd; border-top: 5px solid #14407A; border-radius: 4px; padding: 6px 8px; }
+    .counts b { display: block; font-size: 17pt; line-height: 1.2; font-variant-numeric: tabular-nums; }
+    .counts span { font-size: 9pt; color: #4a5260; }
+    h2 { margin: 18px 0 6px; font-size: 13pt; color: #011A36; break-after: avoid; }
+    figure { margin: 0; break-inside: avoid; }
+    canvas { width: 100%; display: block; background: #f3f4f6; border-radius: 3px; }
+    table { width: 100%; border-collapse: collapse; font-size: 9.5pt; font-variant-numeric: tabular-nums; }
+    th { text-align: left; border-bottom: 2px solid #011A36; padding: 4px 6px; font-size: 8.5pt; color: #4a5260; vertical-align: bottom; }
+    td { border-bottom: 1px solid #cfd5dd; padding: 5px 6px; vertical-align: top; overflow-wrap: anywhere; }
+    tr { break-inside: avoid; }
+    .n { text-align: right; white-space: nowrap; }
+    tfoot td { font-weight: 700; border-bottom: 0; border-top: 2px solid #011A36; }
+    .sw { display: inline-block; width: 11px; height: 11px; margin-right: 6px; border: 1px solid rgba(0,0,0,.35); border-radius: 2px; vertical-align: -1px; }
+    .warn { margin: 12px 0 0; padding: 7px 10px; border: 1px solid #d99a00; border-left-width: 5px; border-radius: 4px; background: #fff8e6; font-size: 9.5pt; }
+    .piles { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 14px; }
+    .pile { break-inside: avoid; }
+    .pile h3 { margin: 0 0 4px; font-size: 11pt; color: #011A36; overflow-wrap: anywhere; }
+    .pile p { margin: 4px 0 0; font-size: 9.5pt; overflow-wrap: anywhere; }
+    .pile .note { white-space: pre-wrap; color: #4a5260; }
+    .drop { border: 0; background: none; color: #C4120E; font: 600 13px system-ui, sans-serif; cursor: pointer; padding: 0 4px; }
+    .foot { border-top: 1px solid #cfd5dd; padding-top: 8px; font-size: 9pt; color: #4a5260; }
+    @media (max-width: 600px) { #sheet { padding: 18px; overflow-x: auto; } .counts { flex-wrap: wrap; } .counts div { flex: 1 1 28%; } .piles { grid-template-columns: 1fr; } }
+    @media print {
+      html, body { background: #fff; } .bar, .drop { display: none; }
+      #sheet { box-shadow: none; margin: 0; padding: 0; max-width: none; }
+      * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <button id="print" type="button" disabled>Save as PDF or print</button>
+    <label>Flight <select id="day"></select></label>
+    <label>Show <select id="which"><option value="all">every measured volume</option><option value="labeled">only those with a material</option></select></label>
+    <label><input type="checkbox" id="pics" checked /> A picture of each</label>
+    <a id="back" href="./map.html">Back to the map</a>
+    <span id="busy" role="status"></span>
+  </div>
+  <div id="sheet">Loading…</div>
+  <script type="module" src="./stockpilereport.js"></script>
+</body>
+</html>

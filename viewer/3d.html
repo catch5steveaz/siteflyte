@@ -66,6 +66,7 @@
     </div>
     <p id="measure-hint" class="hint"></p>
     <ol id="measure-list" class="measure-list" hidden></ol>
+    <div id="stock" class="stock" hidden><button type="button" id="stock-materials">Materials</button><a id="stock-report">Stockpile report (PDF)</a></div>
     <div id="result" class="result">Pick a tool, click points on the ground, double-click to finish.</div>
     <section id="handover" hidden></section>
     <h2>Status</h2>
@@ -89,6 +90,10 @@
       <div id="d-read-name" class="d-read-name"></div>
       <div id="d-read-desc" class="d-read-desc"></div>
     </div>
+    <div id="d-material-wrap" hidden>
+      <label for="d-material">Material</label>
+      <div class="d-pick"><select id="d-material"></select><button type="button" id="d-materials" title="Add or change materials">Edit list</button></div>
+    </div>
     <div id="d-style">
       <label id="d-colors-label">Color</label>
       <div id="d-colors" class="d-colors" role="radiogroup" aria-labelledby="d-colors-label"></div>
@@ -97,6 +102,7 @@
     </div>
     <div id="d-status" class="d-status" aria-live="polite"></div>
     <h3>Details</h3>
+    <div id="d-stock" class="result" hidden></div>
     <div id="d-detail" class="result"></div>
     <button id="d-profile" class="d-profile" hidden>Elevation profile</button>
     <p id="d-meta" class="d-meta"></p>

@@ -7,6 +7,7 @@ import { asc, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import * as schema from "@/db/schema";
 import { listFlights } from "./data";
+import { companyKey } from "./materials";
 import { listReports } from "./reports";
 import { sourceUrl } from "./settings";
 import { siteLocation } from "./siteLocation";
@@ -106,7 +107,7 @@ export async function companyNamed(
 }
 
 /**
- * Removes a company with no sites, and its links. False when it still has a site: the sites are
+ * Removes a company with no sites, its links and its materials. False when it still has a site: the sites are
  * moved out first, so nothing disappears with it.
  */
 export async function removeCompany(
@@ -114,10 +115,13 @@ export async function removeCompany(
   id: string,
 ): Promise<boolean> {
   const empty = `NOT EXISTS (SELECT 1 FROM sites WHERE company_id = ?1)`;
-  const [, gone] = await db.batch([
+  const [, , gone] = await db.batch([
     db
       .prepare(`DELETE FROM company_links WHERE company_id = ?1 AND ${empty}`)
       .bind(id),
+    db
+      .prepare(`DELETE FROM material_lists WHERE owner = ?2 AND ${empty}`)
+      .bind(id, companyKey(id)),
     db
       .prepare(`DELETE FROM companies WHERE id = ?1 AND ${empty} RETURNING id`)
       .bind(id),
