@@ -35,6 +35,10 @@ const FILE_ROWS = {
   pointcloud: { name: 'Point cloud (LAZ)', use: '3D points for modeling and checks', open: 'Portal (3D), CloudCompare' },
   mesh: { name: '3D mesh', use: 'Textured 3D model of the site', open: 'Portal (3D)' },
 };
+// A flight made from LiDAR has no photo of its own; its points may be LiDAR on any flight.
+const LIDAR_ORTHO = { name: 'Map picture (GeoTIFF)', use: 'Top-down picture made from the LiDAR points', open: 'Portal, QGIS, Civil 3D, Global Mapper' };
+const fileRow = (flight) => (layer) => (layer === 'ortho' && flight.lidarMap ? LIDAR_ORTHO
+  : layer === 'pointcloud' && flight.cloud?.lidar ? { ...FILE_ROWS.pointcloud, name: 'LiDAR points (LAZ)' } : FILE_ROWS[layer]);
 const VOLUMES_ROW = { name: 'Volumes report (PDF)', use: 'Cut, fill, and net in yd³', open: 'Any PDF reader' };
 
 export const hasHandover = (flight) => !!flight?.handover && typeof flight.handover === 'object';
@@ -72,7 +76,7 @@ export function handoverModel(site, flight) {
   const time = h.captureStart && h.captureEnd ? `${h.captureStart} to ${h.captureEnd} (local time)` : h.captureStart ? `${h.captureStart} (local time)` : '';
   const files = Array.isArray(h.files) && h.files.length
     ? h.files
-    : [...(flight?.layers ?? []).map((l) => FILE_ROWS[l]).filter(Boolean), ...(h.volumes ? [VOLUMES_ROW] : [])];
+    : [...(flight?.layers ?? []).map(fileRow(flight)).filter(Boolean), ...(h.volumes ? [VOLUMES_ROW] : [])];
   return {
     project: site?.name ?? site?.site ?? '',
     code: site?.site ?? '',

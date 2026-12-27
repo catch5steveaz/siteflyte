@@ -14,7 +14,7 @@ describe("wrongKind (D-05)", () => {
   });
   it("refuses a renamed file", () => {
     expect(wrongKind("ortho", "a-ortho.tif", bytes(0xff, 0xd8, 0xff))).toMatch(/isn't a GeoTIFF/);
-    expect(wrongKind("pointcloud", "a.laz", bytes(0x49, 0x49, 0x2a, 0))).toMatch(/isn't a LAZ/);
+    expect(wrongKind("pointcloud", "a.laz", bytes(0x49, 0x49, 0x2a, 0))).toMatch(/isn't a LAS or LAZ/);
   });
   it("takes LASF for the point cloud", () => {
     expect(wrongKind("pointcloud", "a.laz", new TextEncoder().encode("LASF\0\0"))).toBeNull();

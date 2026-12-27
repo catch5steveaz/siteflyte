@@ -145,10 +145,11 @@ function Guide() {
               or <code>.ei</code> file works as it is
             </li>
             <li>
-              Dense point cloud, LAZ (not LAS), with <code>dense</code> or{" "}
-              <code>point cloud</code> in its name, or the only{" "}
-              <code>.laz</code> file you pick: the 3D points (optional; the
-              orthomosaic and DSM are enough for a 3D view)
+              Point cloud, LAZ or LAS, with <code>dense</code>,{" "}
+              <code>point cloud</code> or <code>lidar</code> in its name, or the
+              only <code>.laz</code> or <code>.las</code> file you pick: the 3D
+              points (optional; the orthomosaic and DSM are enough for a 3D
+              view). LAZ holds the same points in a much smaller file
             </li>
             <li>
               3D mesh, OBJ, with its textures and an <code>offset.xyz</code>{" "}
@@ -273,6 +274,15 @@ function Guide() {
               there, pick the mesh folder by itself (the folder with the{" "}
               <code>.obj</code> file and <code>offset.xyz</code>). The
               orthomosaic, elevation model and point cloud stay as they are.
+            </li>
+            <li>
+              To add LiDAR, pick its <code>.las</code> or <code>.laz</code> file
+              by itself. If the date has a flight, the points are added to it.
+              If it has none, the map picture and the elevations are made from
+              the points, so the map, volumes and 3D view all work. The file has
+              to be one file, in the site&apos;s coordinate system. The
+              elevations made this way are the average of all points near a
+              spot, so trees and equipment are part of the surface.
             </li>
             <li>
               Click <UI>Upload and convert</UI>. A progress bar shows how much

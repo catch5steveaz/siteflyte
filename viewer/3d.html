@@ -19,7 +19,7 @@
   <aside class="panel">
     <h2>Layers</h2>
     <label><input type="checkbox" id="lyr-surface" checked /> 3D surface</label>
-    <label><input type="checkbox" id="lyr-pc" checked /> Point cloud</label>
+    <label><input type="checkbox" id="lyr-pc" checked /> <span id="lyr-pc-name">Point cloud</span></label>
     <label><input type="checkbox" id="lyr-mesh" /> Textured mesh</label>
     <label id="markups-label"><input type="checkbox" id="lyr-markups" checked /> Markups and measurements<span id="markup-count"></span></label>
     <details id="markup-fades" class="fades"><summary>Opacity of markers and lines</summary></details>
@@ -28,6 +28,12 @@
       <div id="plan-list"></div>
     </div>
     <section id="compare"></section>
+    <div id="pt-colors" hidden>
+      <h2>Point colors</h2>
+      <select id="pt-color" class="basemap" aria-label="Color the points by"></select>
+      <ul id="pt-legend" class="pt-legend"></ul>
+      <label id="pt-ground-label" title="Hides trees, buildings and equipment, as far as the LiDAR software marked them"><input type="checkbox" id="pt-ground" /> Ground points only</label>
+    </div>
     <h2>Point size</h2>
     <input type="range" id="pt-size" min="1" max="6" step="1" value="2" />
     <h2>Detail</h2>

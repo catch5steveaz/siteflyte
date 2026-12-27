@@ -169,6 +169,7 @@ export const getSite = createServerFn()
         // Live in 2D while the 3D converts, or after the 3D failed (the converter writes these).
         partial: f.partial === true,
         failed3d: f.failed3d === true,
+        lidarMap: f.lidarMap === true,
       })),
       // The site's coordinate system, for the owner's "Reset coordinate system".
       crs: site.crsCode

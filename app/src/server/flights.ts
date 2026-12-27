@@ -113,7 +113,10 @@ export type JobRequest = {
   site: string;
   dir: string;
   label: string;
-  /** No ortho: a job with only a mesh, which adds the mesh to a flight that is already live. */
+  /**
+   * No ortho: a job with only a mesh, which adds the mesh to a flight that is already live, or
+   * with only a point cloud (LiDAR), which is added to the date's flight or makes one.
+   */
   inputs: { ortho?: string; dsm?: string; pointcloud?: string; mesh?: string[] };
   previousPacks: string[];
 };
@@ -124,6 +127,11 @@ export type NewJob = {
   replace: boolean;
   /** Only a 3D mesh: it is added to the date's live flight, whose other layers stay. */
   meshOnly: boolean;
+  /**
+   * Only a point cloud (LiDAR): added to the date's live flight, or a flight of its own, whose
+   * map and elevations the converter makes from the points.
+   */
+  cloudOnly: boolean;
   files: { role: Role; name: string; size: number; fingerprint?: string }[];
 };
 // One entry of flight_jobs.files.
@@ -184,7 +192,7 @@ const ROLES: Role[] = ["ortho", "dsm", "pointcloud", "mesh"];
 const EXT: Record<Role, RegExp> = {
   ortho: /\.tiff?$/i,
   dsm: /\.tiff?$/i,
-  pointcloud: /\.laz$/i,
+  pointcloud: /\.la[sz]$/i,
   mesh: /./,
 };
 const ROLE_NAME: Record<Role, string> = {
@@ -277,7 +285,8 @@ export function parseNewJob(body: unknown): NewJob | string {
   // A mesh by itself is added to the flight that is already on the date (createJob checks
   // there is one). Anything else without an orthomosaic isn't a flight.
   const meshOnly = mesh.length === files.length;
-  if (of("ortho").length === 0 && !meshOnly)
+  const cloudOnly = of("pointcloud").length === files.length;
+  if (of("ortho").length === 0 && !meshOnly && !cloudOnly)
     return "A flight needs an orthomosaic.";
   for (const r of ["ortho", "dsm", "pointcloud"] as const)
     if (of(r).length > 1) return `A flight has one ${ROLE_NAME[r]}.`;
@@ -297,6 +306,7 @@ export function parseNewJob(body: unknown): NewJob | string {
     label: label.trim(),
     replace: b.replace === true,
     meshOnly,
+    cloudOnly,
     files,
   };
 }
@@ -886,7 +896,7 @@ async function createJob(
   if (await trashedFlight(db, site, input.dir))
     return text(TRASHED_MESSAGE(formatDir(input.dir)), 409);
   const live =
-    input.replace && !input.meshOnly
+    input.cloudOnly || (input.replace && !input.meshOnly)
       ? null
       : await env.files.head(`sites/${code}/${input.dir}/flight.json`);
   if (input.meshOnly && !live)
@@ -924,7 +934,7 @@ async function createJob(
         siteCode: site,
         dir: input.dir,
         label: input.label,
-        replace: input.replace && !input.meshOnly,
+        replace: input.replace && !input.meshOnly && !input.cloudOnly,
         files: JSON.stringify(files),
         createdBy: by,
       })
@@ -963,7 +973,7 @@ export function wrongKind(role: Role, name: string, b: Uint8Array): string | nul
   if (role === "pointcloud")
     return startsWith(b, [0x4c, 0x41, 0x53, 0x46]) // LASF
       ? null
-      : `${name} isn't a LAZ point cloud. Upload the file your software exported.`;
+      : `${name} isn't a LAS or LAZ point cloud. Upload the file your software exported.`;
   const lower = name.toLowerCase();
   if (/\.jpe?g$/.test(lower))
     return startsWith(b, [0xff, 0xd8, 0xff]) ? null : `${name} isn't a JPEG image.`;

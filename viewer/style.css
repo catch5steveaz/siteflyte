@@ -79,6 +79,10 @@ body.panel-collapsed .panel { visibility:hidden; padding:0; border:0; overflow:h
 .measure-list button:hover { background:#3a404a; }
 .measure-list li.scratch { border-left-color:#4fd1ff; }
 .measure-list li.heading { background:none; border:0; padding:6px 0 0; font-size:11px; text-transform:uppercase; letter-spacing:.04em; color:#9aa3ad; }
+.pt-legend { list-style:none; margin:0 0 6px; padding:0; font-size:12.5px; }
+.pt-legend:empty { display:none; }
+.pt-legend li { display:flex; align-items:center; gap:8px; padding:1px 0; }
+.pt-legend i { width:11px; height:11px; border-radius:50%; flex:none; }
 .panel .hint:empty { display:none; }
 .panel .hint { margin:6px 0 0; font-size:12px; color:#9aa3ad; }
 /* Details panel: right side of the map, for the selected measurement. */

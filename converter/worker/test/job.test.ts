@@ -24,6 +24,13 @@ describe("parseJob", () => {
     expect(parseJob(job)).toEqual(job);
   });
 
+  it("accepts a point cloud (LiDAR) by itself", () => {
+    const pointcloud = `${base}pointcloud/survey.las`;
+    const only = { ...job, inputs: { pointcloud } };
+    expect(parseJob(only)).toEqual(only);
+    expect(parseJob({ ...job, inputs: { pointcloud, dsm: `${base}dsm/dsm.tif` } })).toBeNull();
+  });
+
   it("accepts a mesh by itself, and nothing else without an orthomosaic", () => {
     const mesh = [`${base}mesh/a.obj`, `${base}mesh/offset.xyz`];
     const only = { ...job, inputs: { mesh } };

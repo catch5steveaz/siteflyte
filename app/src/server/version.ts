@@ -10,6 +10,7 @@
  *   - flight.json and status.json as the converter writes them
  * 2: claims made only as a gate (no system: horizontal null), `heights` in flight.json,
  *    `partial` in status.json. 1 (never sent): everything before.
+ * 3: a job with only a point cloud (LiDAR), .las files, `cloud` and `lidarMap` in flight.json.
  *
  * The portal sends its protocol with every job (PROTOCOL_HEADER); the converter refuses a job
  * of another protocol with 409 and its own number, and answers a job it takes with its
@@ -20,7 +21,7 @@
  * scripts/deploy-copy.mjs (`wrangler deploy --var SITEFLYTE_REVISION:<commit>`).
  */
 
-export const CONVERTER_PROTOCOL = 2;
+export const CONVERTER_PROTOCOL = 3;
 export const PROTOCOL_HEADER = "x-siteflyte-protocol";
 
 export const CONVERTER_OLDER =

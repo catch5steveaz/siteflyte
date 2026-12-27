@@ -19,6 +19,7 @@ osr.UseExceptions()
 # pdal info reads only the header; a minute is far more than it needs (audit E-06).
 PDAL_INFO_TIMEOUT = 120
 
+CLOUD_EXT = (".laz", ".las")
 US_FOOT = 1200 / 3937
 FOOT = 0.3048
 WKT2 = ["FORMAT=WKT2_2019", "MULTILINE=YES"]
@@ -159,16 +160,16 @@ def open_tif(path):
 def size_of(path):
     """("pixels", width, height) for a raster, ("points", count) for a point cloud: read from the
     header only, before any conversion (audit E-04)."""
-    if path.lower().endswith(".laz"):
+    if path.lower().endswith(CLOUD_EXT):
         return ("points", int(_laz_metadata(path).get("count") or 0))
     ds = open_tif(path)
     return ("pixels", ds.RasterXSize, ds.RasterYSize)
 
 
 def detect(path):
-    """The system of a .tif/.tiff (GDAL) or .laz (pdal info --metadata) file."""
+    """The system of a .tif/.tiff (GDAL) or .laz/.las (pdal info --metadata) file."""
     lower = path.lower()
-    if lower.endswith(".laz"):
+    if lower.endswith(CLOUD_EXT):
         return _from_wkt(path, laz_wkt(path))
     if lower.endswith((".tif", ".tiff")):
         ds = open_tif(path)
@@ -201,13 +202,24 @@ def describe_mismatch(found, site, kind):
             "Export it again in the site's system.")
 
 
+def cloud_box(path):
+    """(count, [minx, miny, minz, maxx, maxy, maxz]) of a point cloud, from its header."""
+    m = _laz_metadata(path)
+    return int(m.get("count") or 0), [float(m[k]) for k in ("minx", "miny", "minz", "maxx", "maxy", "maxz")]
+
+
 def footprint_3857(path):
     """A raster's bounds in EPSG:3857: [minx, miny, maxx, maxy]."""
     ds = open_tif(path)
     gt = ds.GetGeoTransform()
     xs = (gt[0], gt[0] + gt[1] * ds.RasterXSize + gt[2] * ds.RasterYSize)
     ys = (gt[3], gt[3] + gt[4] * ds.RasterXSize + gt[5] * ds.RasterYSize)
-    src = _horizontal_part(ds.GetSpatialRef())
+    return bounds_3857(ds.GetSpatialRef(), xs, ys)
+
+
+def bounds_3857(srs, xs, ys):
+    """Bounds in a file's own system (srs: osr.SpatialReference or WKT) as EPSG:3857."""
+    src = _horizontal_part(_srs(srs) if isinstance(srs, str) else srs)
     src.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
     dst = osr.SpatialReference()
     dst.ImportFromEPSG(3857)

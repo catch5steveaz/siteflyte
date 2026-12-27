@@ -58,6 +58,8 @@ type Flight = {
   date: string;
   label: string;
   layers: string[];
+  /** Its map and elevations were made from LiDAR. */
+  lidarMap?: boolean;
   /** Live in 2D while its 3D is still converting (written by the converter). */
   partial?: boolean;
   /** Live in 2D; its 3D failed. */
@@ -116,9 +118,16 @@ const MONTHS = [
 /** A job whose files are only a 3D mesh: it adds the mesh to the date's flight. */
 const isMeshOnly = (job: Pick<JobView, "files">) =>
   job.files.length > 0 && job.files.every((f) => f.role === "mesh");
-/** "flight", or "3D mesh" for a mesh-only job. */
+/** A job whose only file is a point cloud: LiDAR for the date. */
+const isCloudOnly = (job: Pick<JobView, "files">) =>
+  job.files.length > 0 && job.files.every((f) => f.role === "pointcloud");
+/** "flight", or what a job of one kind adds: "3D mesh", "LiDAR". */
 const jobNoun = (job: Pick<JobView, "files"> | undefined) =>
-  job && isMeshOnly(job) ? "3D mesh" : "flight";
+  job && isMeshOnly(job)
+    ? "3D mesh"
+    : job && isCloudOnly(job)
+      ? "LiDAR"
+      : "flight";
 
 /** "Nov 17" from a yyyymmdd folder name. */
 const shortDate = (dir: string) =>
@@ -536,6 +545,10 @@ export function FlightsSection({
   const dateOk = /^\d{4}-\d{2}-\d{2}$/.test(date);
   const existing = dateOk ? flights.find((f) => f.dir === dir) : undefined;
   const meshOnly = !!picked?.found.meshOnly;
+  const cloudOnly = !!picked?.found.cloudOnly;
+  // LiDAR joins the date's flight, unless that flight is itself made from LiDAR.
+  const cloudJoins = cloudOnly && !!existing && !existing.lidarMap;
+  const adds = meshOnly || cloudJoins;
   // A mesh alone has to land on a flight that is already there.
   const noFlightForMesh = meshOnly && dateOk && !existing;
 
@@ -551,7 +564,7 @@ export function FlightsSection({
       const job = await api<JobView>(`${base}/jobs`, "POST", {
         dir,
         label: label.trim(),
-        replace: !!existing && !meshOnly,
+        replace: !!existing && !adds,
         files: inputs.map(({ role, name, size, index }) => ({
           role,
           name,
@@ -625,7 +638,7 @@ export function FlightsSection({
           ? `Everything uploaded here is filed under ${longDate(only)}. Uploading again replaces this date's flight.`
           : "Uploading a date that already has a flight replaces it."}{" "}
         To add or replace only the 3D mesh of a flight, pick the mesh folder by
-        itself.
+        itself. To add LiDAR, pick its LAS or LAZ file by itself.
       </Text>
       )}
       {error && <p className="text-destructive">{error}</p>}
@@ -834,11 +847,11 @@ export function FlightsSection({
         <div className="space-y-3 rounded-lg border border-border p-3">
           <p className="font-medium">
             {picked.found.inputs.length > 0
-              ? `Found ${picked.found.inputs.length} files (${formatSize(picked.found.totalBytes)})`
+              ? `Found ${picked.found.inputs.length} ${picked.found.inputs.length === 1 ? "file" : "files"} (${formatSize(picked.found.totalBytes)})`
               : "Nothing to upload in that pick"}
           </p>
           <ul className="space-y-0.5 text-xs">
-            {!meshOnly &&
+            {!meshOnly && !cloudOnly &&
               (["ortho", "dsm", "pointcloud"] as const).map((r) => {
                 const f = picked.found.inputs.find((i) => i.role === r);
                 return (
@@ -848,7 +861,13 @@ export function FlightsSection({
                   </li>
                 );
               })}
-            <li
+            {cloudOnly && picked.found.inputs[0] && (
+              <li>
+                LiDAR points: {picked.found.inputs[0].name} (
+                {formatSize(picked.found.inputs[0].size)})
+              </li>
+            )}
+            {!cloudOnly && <li
               className={
                 picked.found.missing.includes("mesh")
                   ? "text-muted-foreground"
@@ -859,7 +878,7 @@ export function FlightsSection({
               {picked.found.missing.includes("mesh")
                 ? "not found"
                 : `${picked.found.inputs.filter((i) => i.role === "mesh").length} files`}
-            </li>
+            </li>}
           </ul>
           {meshOnly && !picked.found.error && (
             <p className="text-xs text-muted-foreground">
@@ -867,14 +886,22 @@ export function FlightsSection({
               the orthomosaic, elevation model and point cloud stay as they are.
             </p>
           )}
-          {!meshOnly && picked.found.missing.includes("dsm") && !picked.found.error && (
+          {cloudOnly && !existing && !picked.found.error && (
+            <p className="text-xs text-muted-foreground">
+              Only LiDAR was picked, and this date has no flight yet. The map
+              picture and the elevations are made from the points. If you also
+              have an orthomosaic for this date, upload that first and add the
+              LiDAR after it.
+            </p>
+          )}
+          {!meshOnly && !cloudOnly && picked.found.missing.includes("dsm") && !picked.found.error && (
             <p className="rounded-md border border-destructive p-2 font-medium text-destructive">
               No DSM found. This flight will have no 3D view, elevations or
               volumes. From Virtual Surveyor, pick the .Ei file together with
               the .Ii file.
             </p>
           )}
-          {!meshOnly && picked.found.missing.length > 0 && !picked.found.error && (
+          {!meshOnly && !cloudOnly && picked.found.missing.length > 0 && !picked.found.error && (
             <p className="text-xs text-muted-foreground">
               Without the{" "}
               {picked.found.missing
@@ -921,7 +948,7 @@ export function FlightsSection({
                   />
                 </label>
               )}
-              {!meshOnly && (
+              {!adds && (
                 <label className="space-y-1">
                   <span className="text-xs font-medium">Label (optional)</span>
                   <Input
@@ -934,7 +961,7 @@ export function FlightsSection({
               )}
             </div>
           )}
-          {existing && !meshOnly && (
+          {existing && !adds && (
             <p className="text-xs text-muted-foreground">
               {existing.date} already has a flight. Uploading replaces it.
             </p>
@@ -944,6 +971,13 @@ export function FlightsSection({
               {existing.layers.includes("mesh")
                 ? `The ${existing.date} flight already has a 3D mesh. This upload replaces it.`
                 : `The 3D mesh is added to the ${existing.date} flight.`}
+            </p>
+          )}
+          {cloudJoins && existing && !picked.found.error && (
+            <p className="text-xs text-muted-foreground">
+              {existing.layers.includes("pointcloud")
+                ? `The ${existing.date} flight already has 3D points. This LiDAR replaces them; its photo map, elevations and mesh stay as they are.`
+                : `The LiDAR is added to the ${existing.date} flight. Its photo map and elevations stay as they are.`}
             </p>
           )}
           {noFlightForMesh && !picked.found.error && (
@@ -958,7 +992,7 @@ export function FlightsSection({
               size="sm"
               disabled={!!picked.found.error || !dateOk || noFlightForMesh}
               onClick={() =>
-                existing && !meshOnly ? setConfirmReplace(true) : void startNew()
+                existing && !adds ? setConfirmReplace(true) : void startNew()
               }
             >
               <Upload /> Upload and convert

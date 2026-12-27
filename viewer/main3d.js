@@ -1,4 +1,4 @@
-import { Vector3, Plane, MOUSE, TOUCH } from 'three';
+import { Color, Vector3, Plane, MOUSE, TOUCH } from 'three';
 import { MAX_TILT, setupNav3d, setupNavHelp } from './nav.js';
 import { setupCamera, wholeView } from './camera.js';
 import { addTerrain, surfaceThreshold } from './terrain.js';
@@ -8,6 +8,7 @@ import CoordinateSystem from '@giro3d/giro3d/core/geographic/CoordinateSystem.js
 import Coordinates from '@giro3d/giro3d/core/geographic/Coordinates.js';
 import PointCloud from '@giro3d/giro3d/entities/PointCloud.js';
 import COPCSource from '@giro3d/giro3d/sources/COPCSource.js';
+import ColorMap from '@giro3d/giro3d/core/ColorMap.js';
 import Tiles3D from '@giro3d/giro3d/entities/Tiles3D.js';
 import { sizeMeshCache } from './meshcache.js';
 import { setLazPerfPath } from '@giro3d/giro3d/sources/las/config.js';
@@ -17,6 +18,7 @@ import { parseView, viewHash, makeSwipe, setupComparePanel } from './compare.js'
 import { siteCrs, footerText, NO_SYSTEM } from './crs.js';
 import { NO_FLIGHTS, withFlightVersion } from './flightfiles.js';
 import { setupMeasure3d } from './measure3d.js';
+import { canShowGround, classesOf, CLASS_NAMES, cloudFilters, colorChoices, GRAY_STOPS, heightRange, HEIGHT_STOPS, isLidar, rampColors } from './cloudcolors.js';
 import { threeDButton, threeDNote, DETAIL_KEY, detailLevel, detailThreshold } from './threed.js';
 
 const $ = (id) => document.getElementById(id);
@@ -108,7 +110,29 @@ setLazPerfPath(DECODERS.lazPerf);
 const t0 = performance.now();
 let detail = 'normal';
 try { detail = detailLevel(localStorage.getItem(DETAIL_KEY)); } catch {}
-if (flights.every((f) => has(f, 'dsm') && has(f, 'ortho'))) $('lyr-pc').checked = false;
+const withPoints = flights.filter((f) => has(f, 'pointcloud'));
+// A date made from LiDAR opens on its points: they are the survey, the surface is worked out from them.
+if (flights.every((f) => f.lidarMap && has(f, 'pointcloud'))) $('lyr-surface').checked = false;
+else if (flights.every((f) => has(f, 'dsm') && has(f, 'ortho'))) $('lyr-pc').checked = false;
+if (withPoints.length && withPoints.every(isLidar)) $('lyr-pc-name').textContent = 'LiDAR points';
+const pointColors = colorChoices(withPoints);
+let colorBy = pointColors[0].id;
+/** Colors a set's cloud by the current choice. Heights: every cloud's, once it is loaded. */
+function colorCloud(s) {
+  const { cloud } = s;
+  const has = (name) => cloud.getSupportedAttributes().some((a) => a.name === name);
+  const name = { photo: 'Color', intensity: 'Intensity', class: 'Classification' }[colorBy];
+  const attribute = name && has(name) ? name : 'Z';
+  const map = (stops, [min, max]) => new ColorMap({ colors: rampColors(stops).map((c) => new Color().setRGB(...c, 'srgb')), min, max });
+  if (attribute === 'Z') {
+    const zOf = (o) => o.box && [o.box.min.z, o.box.max.z];
+    cloud.setAttributeColorMap('Z', map(HEIGHT_STOPS, heightRange(withPoints, sets.filter((o) => o.cloud).map(zOf), siteDef.vToFt)));
+  }
+  if (attribute === 'Intensity') cloud.setAttributeColorMap('Intensity', map(GRAY_STOPS, s.f.cloud.intensity));
+  cloud.setColoringMode('attribute');
+  cloud.setActiveAttribute(attribute);
+  instance.notifyChange(cloud);
+}
 const sets = flights.map((f, i) => {
   const set = { f, cloud: null, mesh: null, box: null, terrain: null };
   // The solid surface comes first where there is an elevation model; the points are then a click away.
@@ -117,7 +141,7 @@ const sets = flights.map((f, i) => {
       .then((t) => { t.map.visible = $('lyr-surface').checked; set.terrain = t; instance.notifyChange(t.map); return set; });
   }
   if (has(f, 'pointcloud')) {
-    set.cloud = new PointCloud({ source: new COPCSource({ url: `${location.origin}${flightFile(f, 'pointcloud.copc.laz')}` }) });
+    set.cloud = new PointCloud({ source: new COPCSource({ url: `${location.origin}${flightFile(f, 'pointcloud.copc.laz')}`, filters: cloudFilters(false) }) });
     set.cloud.pointSize = 2;
     set.cloud.visible = $('lyr-pc').checked;
     set.cloud.clippingPlanes = clipFor(i);
@@ -125,10 +149,9 @@ const sets = flights.map((f, i) => {
       // Only once added: Giro3D's setter tells the instance, which a new cloud doesn't have yet.
       set.added = true;
       set.cloud.subdivisionThreshold = detailThreshold(detail);
-      const attrs = set.cloud.getSupportedAttributes().map((a) => a.name);
-      const color = attrs.find((n) => /^colou?r$/i.test(n));
-      if (color) { set.cloud.setColoringMode('attribute'); set.cloud.setActiveAttribute(color); }
       set.box = set.cloud.getBoundingBox();
+      // The other date's heights may widen the range: color those already there again.
+      sets.filter((s) => s.added).forEach(colorCloud);
       return set;
     });
   } else set.ready = Promise.resolve(set);
@@ -250,9 +273,32 @@ document.querySelectorAll('#pt-detail button').forEach((b) => {
 });
 $('pt-size').oninput = (e) => each((s) => { if (s.cloud) { s.cloud.pointSize = Number(e.target.value); instance.notifyChange(s.cloud); } });
 
+// What the points are colored by, and ground only.
+if (withPoints.length) {
+  $('pt-colors').hidden = false;
+  $('pt-color').replaceChildren(...pointColors.map((c) => new Option(c.name, c.id)));
+  $('pt-ground-label').hidden = !canShowGround(withPoints);
+  const legend = () => {
+    const show = colorBy === 'class' ? classesOf(withPoints) : [];
+    const cloud = sets.find((s) => s.added)?.cloud;
+    $('pt-legend').replaceChildren(...(cloud ? show : []).map((c) => {
+      const row = document.createElement('li'), dot = document.createElement('i');
+      dot.style.background = `#${cloud.getAttributeClassifications('Classification')[c].color.getHexString()}`;
+      row.append(dot, CLASS_NAMES[c] ?? `Class ${c}`);
+      return row;
+    }));
+  };
+  const added = () => sets.filter((s) => s.added);
+  $('pt-color').onchange = (e) => { colorBy = e.target.value; added().forEach(colorCloud); legend(); };
+  $('pt-ground').onchange = (e) => sets.forEach((s) => { if (s.cloud) { s.cloud.source.filters = cloudFilters(e.target.checked); instance.notifyChange(s.cloud); } });
+}
+
+let wasLoading = false;
 setInterval(() => {
   const loading = sets.filter((s) => s.cloud?.visible && s.cloud.loading);
-  if (loading.length) $('info').textContent = loading.map((s) => `${label(s)} ${(s.cloud.progress * 100).toFixed(0)}%`).join(' · ');
+  if (!loading.length && wasLoading) $('info').textContent = '—';
+  wasLoading = loading.length > 0;
+  if (wasLoading) $('info').textContent = loading.map((s) => `${label(s)} ${(s.cloud.progress * 100).toFixed(0)}%`).join(' · ');
 }, 500);
 
 setupNavHelp(document.querySelector('.panel'), true);

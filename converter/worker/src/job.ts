@@ -10,7 +10,10 @@ export type JobRequest = {
   site: string;
   dir: string;
   label: string;
-  /** No ortho: a job with only a mesh, which adds the mesh to a flight that is already live. */
+  /**
+   * No ortho: a job with only a mesh, which adds the mesh to a flight that is already live, or
+   * with only a point cloud (LiDAR), which is added to the date's flight or makes one.
+   */
   inputs: { ortho?: string; dsm?: string; pointcloud?: string; mesh?: string[] };
   previousPacks: string[];
 };
@@ -57,13 +60,10 @@ export function parseJob(v: unknown): JobRequest | null {
     !(Array.isArray(inputs.mesh) && inputs.mesh.every(isStr))
   )
     return null;
-  // Without an orthomosaic, only a mesh by itself is a job.
-  const meshOnly =
-    Array.isArray(inputs.mesh) &&
-    inputs.mesh.length > 0 &&
-    !inputs.dsm &&
-    !inputs.pointcloud;
-  if (!inputs.ortho && !meshOnly) return null;
+  // Without an orthomosaic, only a mesh or a point cloud by itself is a job.
+  const mesh = Array.isArray(inputs.mesh) && inputs.mesh.length > 0;
+  const alone = !inputs.dsm && mesh !== !!inputs.pointcloud;
+  if (!inputs.ortho && !alone) return null;
   if (!Array.isArray(o.previousPacks) || !o.previousPacks.every(isStr))
     return null;
   return v as JobRequest;

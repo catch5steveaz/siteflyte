@@ -27,6 +27,8 @@ export type Classified = {
   date: string | null;
   /** Only a 3D mesh was picked: it is added to the date's flight, whose other layers stay. */
   meshOnly: boolean;
+  /** Only a point cloud (LiDAR) was picked: it is added to the date's flight, or makes one. */
+  cloudOnly: boolean;
   error: string | null;
 };
 
@@ -89,11 +91,11 @@ const TIFF = /\.tiff?$/i;
 // "….Ii.tif" (or "….ii") the image terrain. Both are GeoTIFFs.
 const VS_DSM = /(^|[._ -])ei(\.tiff?)?$/i;
 const VS_ORTHO = /(^|[._ -])ii(\.tiff?)?$/i;
-const LAZ = /\.laz$/i;
+const LAZ = /\.la[sz]$/i;
 // orthomosaic, orthophoto, odm_orthophoto, Pix4Dmapper's transparent_mosaic
 const ORTHO_NAME = /ortho|mosaic/i;
 const DSM_NAME = /(^|[^a-z])(dsm|dem)([^a-z]|$)|elevation/i;
-const CLOUD_NAME = /dense|point.?cloud|georeferenced_model/i;
+const CLOUD_NAME = /dense|point.?cloud|georeferenced_model|lidar/i;
 const NOT_CLOUD = /mesh|terrain|ground|sparse/i;
 // A tile of a split ortho or DSM (…_0_0.tif): the converter needs the whole file.
 const TILE = /_\d+_\d+\.tiff?$/i;
@@ -135,7 +137,7 @@ function rolesOf(files: PickedFile[]): (Role | null)[] {
   );
   const lazs = rest.filter((f) => LAZ.test(f.name));
   const named = lazs.filter((f) => CLOUD_NAME.test(f.name) && !NOT_CLOUD.test(f.name));
-  // A single .laz is the point cloud whatever it's called; among several, only a named one.
+  // A single .laz or .las is the point cloud whatever it's called; among several, only a named one.
   const cloud = new Set(named.length ? named : lazs.length === 1 ? lazs : []);
   return files.map((f) =>
     isMesh(f)
@@ -204,6 +206,7 @@ export function classifyExports(files: PickedFile[]): Classified {
   const totalBytes = inputs.reduce((s, i) => s + i.size, 0);
   // The mesh folder picked by itself ("20261201DEMO-obj_mesh"), with nothing else of a flight.
   const meshOnly = has("mesh") && inputs.every((i) => i.role === "mesh");
+  const cloudOnly = has("pointcloud") && inputs.every((i) => i.role === "pointcloud");
   const meshFolder = meshOnly
     ? (dirOf(files[inputs[0].source]).split("/").pop() ?? "")
     : "";
@@ -213,12 +216,18 @@ export function classifyExports(files: PickedFile[]): Classified {
     dateOf(meshFolder);
 
   let error: string | null = null;
-  if (!has("ortho") && !meshOnly)
+  const clouds = files.filter((f) => LAZ.test(f.name)).length;
+  if (!inputs.length && clouds > 1)
+    error = `${clouds} point cloud files found. A date takes one: merge the tiles into one LAS or LAZ file first (your LiDAR software or CloudCompare can), or pick only the one to use.`;
+  else if (!has("ortho") && !meshOnly && !cloudOnly)
     error = "No orthomosaic found. It is a GeoTIFF with \"ortho\" in its name (site-orthomosaic.tif), or Virtual Surveyor's .Ii file (ortho.Ii.tif).";
   if (!error)
     for (const r of ["ortho", "dsm", "pointcloud"] as const)
       if (inputs.filter((i) => i.role === r).length > 1)
-        error = `More than one ${ROLE_LABEL[r]} found. Pick the files of one flight.`;
+        error =
+          r === "pointcloud"
+            ? "More than one point cloud found. A date takes one: merge the tiles into one LAS or LAZ file first, or pick only the one to use."
+            : `More than one ${ROLE_LABEL[r]} found. Pick the files of one flight.`;
   if (!error) {
     const bad = inputs.find((i) => !NAME.test(i.name) || i.name.includes(".."));
     if (bad)
@@ -242,7 +251,7 @@ export function classifyExports(files: PickedFile[]): Classified {
         : formatGB(totalBytes);
     error = `These files add up to ${size}; the limit is 7 GB.`;
   }
-  return { inputs, ignored, missing, totalBytes, date, meshOnly, error };
+  return { inputs, ignored, missing, totalBytes, date, meshOnly, cloudOnly, error };
 }
 
 export type ResumePlan =

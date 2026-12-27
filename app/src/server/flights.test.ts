@@ -68,6 +68,21 @@ describe("parseNewJob", () => {
     expect(typeof whole === "object" && whole.meshOnly).toBe(false);
   });
 
+  it("takes LiDAR by itself, LAS or LAZ, but not with half a flight", () => {
+    for (const name of ["survey.las", "survey.LAZ"]) {
+      const job = parseNewJob({
+        ...DEMO,
+        files: [{ role: "pointcloud", name, size: 5 * GB }],
+      });
+      expect(typeof job === "object" && job.cloudOnly).toBe(true);
+    }
+    const whole = parseNewJob(DEMO);
+    expect(typeof whole === "object" && whole.cloudOnly).toBe(false);
+    expect(
+      parseNewJob({ ...DEMO, files: [DEMO.files[1], DEMO.files[2]] }),
+    ).toBe("A flight needs an orthomosaic.");
+  });
+
   it("a mesh by itself needs its .obj and offset.xyz", () => {
     expect(
       parseNewJob({

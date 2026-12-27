@@ -136,14 +136,14 @@ export async function startConversion(
       dir: row.dir,
       label: row.label,
       inputs: {
-        // No orthomosaic: a mesh-only job (flights.ts parseNewJob).
+        // No orthomosaic: only a mesh or only LiDAR (flights.ts parseNewJob).
         ...(first("ortho") ? { ortho: first("ortho") } : {}),
         ...(first("dsm") ? { dsm: first("dsm") } : {}),
         ...(first("pointcloud") ? { pointcloud: first("pointcloud") } : {}),
         ...(mesh.length ? { mesh } : {}),
       },
       // The flight being replaced, or this job's own 2D from an attempt that failed later.
-      // (A mesh-only job reads the flight's packs itself and keeps them.)
+      // (A mesh or LiDAR added to a flight reads its packs itself and keeps them.)
       previousPacks: await currentPacks(
         env,
         `sites/${site}/${row.dir}/flight.json`,

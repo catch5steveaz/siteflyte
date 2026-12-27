@@ -99,6 +99,21 @@ describe("classifyExports", () => {
     );
   });
 
+  it("takes one LAS or LAZ file by itself as LiDAR", () => {
+    const one = (...names: string[]) =>
+      classifyExports(names.map((name) => ({ name, size: 10, path: name })));
+    for (const name of ["Halo survey.las", "20261201_L2.laz"]) {
+      const r = one(name);
+      expect(r.error).toBeNull();
+      expect(r.cloudOnly).toBe(true);
+      expect(r.inputs.map((i) => i.role)).toEqual(["pointcloud"]);
+    }
+    expect(one("20261201_L2.laz").date).toBe("2026-12-01");
+    expect(one("a.las", "b.las").error).toMatch(/2 point cloud files found/);
+    expect(one("a_lidar.las", "b_lidar.las").error).toMatch(/merge the tiles/);
+    expect(one("a.las", "site-dsm.tif").error).toMatch(/No orthomosaic/);
+  });
+
   it("takes the mesh folder by itself, dated by the folder's name", () => {
     const r = classifyExports(
       MESH.map(([name, size]) => ({

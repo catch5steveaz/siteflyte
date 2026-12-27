@@ -1082,6 +1082,7 @@ function applyView(v) {
     const cs = change.getSource();
     cs.on('change', () => { if (cs.getState() === 'error') status(`Elevation change unavailable: ${cs.getError()?.message ?? 'the two DSMs are not on the same grid'}`); });
   }
+  $('lyr-ortho-name').textContent = flight.lidarMap && (!v.compare || v.b.lidarMap) ? 'LiDAR map' : 'Orthomosaic';
   syncLayers();
   panos.setFlight(flight.dir); // compare: flight 1's panoramas
   swipe.show(v.compare, v.compare ? v.split : undefined);

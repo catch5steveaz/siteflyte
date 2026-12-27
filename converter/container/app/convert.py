@@ -27,6 +27,12 @@ nothing live and deletes only the packs it uploaded itself.
 A job with only a mesh folder (no orthomosaic) adds or replaces the 3D mesh of a flight that
 is already live: the mesh step, then pack ms<tag> listed first in the flight's flight.json.
 
+A job with only a point cloud is LiDAR (lidar.py). On a date with a live flight it adds or replaces
+that flight's points: pack pc<tag> listed first, everything else as it was. On a date with none it
+makes the flight: the map picture and the elevation model are built from the points, and the job
+goes on like any other ("lidarMap" in flight.json; a later point cloud then rebuilds all of it).
+flight.json's "cloud" says what the points hold (color, intensity, classes), for the 3D page.
+
 Progress goes to sites/<code>/jobs/<jobId>/status.json at every change (JobStatus), and at
 least every HEARTBEAT_S while the job runs: the portal fails a job whose status is 15 min old.
 """
@@ -76,6 +82,8 @@ STEPS = ("check", "ortho", "dsm", "pointcloud", "mesh", "publish")
 PACK_NAME = re.compile(r"^[a-z0-9]{1,8}$")
 # A pack that holds only a mesh added after the flight went live ("ms" + the pack tag).
 MESH_PACK = re.compile(r"^ms[a-z0-9]{1,6}$")
+# A pack that holds only a point cloud added after the flight went live.
+CLOUD_PACK = re.compile(r"^pc[a-z0-9]{1,6}$")
 FILE_NAME = re.compile(r"^[A-Za-z0-9 _.+()-]{1,200}$")
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 LAYER_ORDER = ("ortho", "dsm", "pointcloud", "mesh")
@@ -98,6 +106,16 @@ NO_FLIGHT_FOR_MESH = "There's no flight on this date to add the 3D mesh to. Uplo
 MESH_ONLY_FAILED = ("The 3D mesh couldn't be built. Check that the folder holds the .obj file, its textures "
                     "and offset.xyz, then retry.")
 NO_CLOUD_SYSTEM = "The point cloud had no coordinate system, so it was given the site's."
+NO_FLIGHT_FOR_CLOUD = "The flight on this date is gone, so there's nothing to add the LiDAR to. Upload it again."
+CLOUD_GEOGRAPHIC = ("The LiDAR file is in latitude/longitude. Export it again in the site's coordinate system, "
+                    "such as State Plane.")
+CLOUD_NO_SYSTEM = ("The LiDAR file has no coordinate system, and the site doesn't have one yet. "
+                   "Export it again with one.")
+CLOUD_HEIGHTS = ("The LiDAR file and the site don't both name their height system, so it couldn't be checked. "
+                 "Compare a known elevation before you rely on heights.")
+CLOUD_AWAY = "The LiDAR points are outside this site's mapped area. Check that this is the right site."
+CLOUD_HIGH = ("The LiDAR points are about {feet} ft {way} this flight's surface. That usually means a different "
+              "height system, or meters against feet.")
 UNIT_MIX = ("This flight's heights look like they are in a different unit than the site's earlier flights "
             "(meters against feet). Export the elevation model again with its heights in the same unit as "
             "the earlier flights, then upload the flight again.")
@@ -301,12 +319,24 @@ def mesh_only_entry(current, offset, name):
     return entry
 
 
-def live_flight(gw, prefix):
+def cloud_only_entry(current, cloud, name):
+    """flight.json for a live flight that gets a new point cloud pack, first in the list as in
+    mesh_only_entry. The flight has 3D now, whatever its own 3D came to."""
+    entry = {k: v for k, v in current.items() if k not in ("partial", "failed3d")}
+    layers = set(current.get("layers") or []) | {"pointcloud"}
+    entry["layers"] = [l for l in LAYER_ORDER if l in layers]
+    entry["cloud"] = cloud
+    entry["packs"] = [name] + [p for p in current.get("packs") or [] if not CLOUD_PACK.match(p)]
+    entry["publishedAt"] = now_iso()
+    return entry
+
+
+def live_flight(gw, prefix, missing=NO_FLIGHT_FOR_MESH):
     """The flight's flight.json when it is live (it names at least one pack); JobFailed if not."""
     entry = gw.get_json(f"{prefix}/flight.json")
     packs = entry.get("packs") if isinstance(entry, dict) else None
     if not isinstance(packs, list) or not packs or not all(isinstance(p, str) and PACK_NAME.match(p) for p in packs):
-        raise JobFailed(NO_FLIGHT_FOR_MESH)
+        raise JobFailed(missing)
     return entry
 
 
@@ -495,8 +525,8 @@ def validate(job):
     inputs = job.get("inputs")
     if not isinstance(inputs, dict):
         raise ValueError("no inputs")
-    # No orthomosaic: only a job that brings a mesh and nothing else (it adds the mesh to a live flight).
-    if not inputs.get("ortho") and (not inputs.get("mesh") or inputs.get("dsm") or inputs.get("pointcloud")):
+    # No orthomosaic: only a job that brings a mesh, or a point cloud, and nothing else.
+    if not inputs.get("ortho") and (inputs.get("dsm") or bool(inputs.get("mesh")) == bool(inputs.get("pointcloud"))):
         raise ValueError("no orthomosaic")
     base = f"sites/{job['site']}/jobs/{job['jobId']}/in/"
     for role in ("ortho", "dsm", "pointcloud"):
@@ -551,8 +581,13 @@ def cloud_to_copc(source, target, temp, a_srs=None):
 
 def run(job, gw=default_gateway, sleep=time.sleep):
     validate(job)
-    if not job["inputs"].get("ortho"):
+    if job["inputs"].get("mesh") and not job["inputs"].get("ortho"):
         return run_mesh_only(job, gw, sleep)
+    # LiDAR by itself: onto the date's flight, or as a flight of its own. One whose map was made
+    # from LiDAR is made again from the new points.
+    lidar_map = not job["inputs"].get("ortho")
+    if lidar_map and adds_to_flight(gw, f"sites/{job['site']}/{job['dir']}"):
+        return run_cloud_only(job, gw, sleep)
     site, dir_, job_id, attempt = job["site"], job["dir"], job["jobId"], job["attempt"]
     prefix = f"sites/{site}/{dir_}"
     tag = pack_tag(job_id, attempt)
@@ -579,7 +614,7 @@ def run(job, gw=default_gateway, sleep=time.sleep):
         for d in (src, out, packs_dir):
             os.makedirs(d)
         for role in ("dsm", "pointcloud", "mesh"):
-            if not inputs.get(role):
+            if not inputs.get(role) and not (lidar_map and role == "dsm"):
                 st.data["steps"][role] = "skipped"
 
         # 1. check
@@ -591,7 +626,12 @@ def run(job, gw=default_gateway, sleep=time.sleep):
         mesh_dir = os.path.join(src, "mesh")
         for key in inputs.get("mesh") or []:
             gw.get(key, os.path.join(mesh_dir, key.rsplit("/", 1)[1]))
-        reply, found = check(gw, job, local)
+        cloud = None
+        if lidar_map:
+            import lidar
+            cloud, _ = cloud_system(gw, job, local["pointcloud"], st.warn)
+            local.update(lidar.rasters(local["pointcloud"], cloud, src, sh))
+        reply, found = check(gw, job, local, cloud) if lidar_map else check(gw, job, local)
         gate = publish_gate(gw, job, found["ortho"].horizontal)
         st.step("check", "done")
 
@@ -602,7 +642,7 @@ def run(job, gw=default_gateway, sleep=time.sleep):
             os.path.join(out, "ortho.cog.tif"), os.path.join(out, "thumb.jpg")])
         os.remove(local["ortho"])
         st.step("ortho", "done")
-        layers, extra = ["ortho"], {}
+        layers, extra = ["ortho"], {"lidarMap": True} if lidar_map else {}
         if "dsm" in local:
             st.step("dsm", "running")
             extra.update(dsm(local["dsm"], out, reply, found["dsm"], st,
@@ -641,11 +681,12 @@ def run(job, gw=default_gateway, sleep=time.sleep):
             st.step("pointcloud", "running")
             target = os.path.join(out, "pointcloud.copc.laz")
             assign = None
-            if not found["pointcloud"].horizontal:
+            if not found["pointcloud"].horizontal or not found["pointcloud"].wkt:
                 assign = reply["horizontal"]["wkt"]
                 st.warn(NO_CLOUD_SYSTEM)
             cloud_to_copc(local["pointcloud"], target, os.path.join(work, "copc-tmp"), assign)
             os.remove(local["pointcloud"])
+            extra["cloud"] = describe_cloud(target, lidar_map)
             files3d.append(("pointcloud.copc.laz", target))
             layers.append("pointcloud")
             st.step("pointcloud", "done")
@@ -787,6 +828,92 @@ def run_mesh_only(job, gw=default_gateway, sleep=time.sleep):
         shutil.rmtree(work, ignore_errors=True)
 
 
+def adds_to_flight(gw, prefix):
+    """A point cloud by itself is added to the flight on the date, unless there is none or its map
+    was made from LiDAR. (One that can't be read counts as a flight: never written over.)"""
+    try:
+        current = gw.get_json(f"{prefix}/flight.json")
+    except Exception:
+        return True
+    return current is not None and not (isinstance(current, dict) and current.get("lidarMap") is True)
+
+
+def run_cloud_only(job, gw=default_gateway, sleep=time.sleep):
+    """Adds or replaces the point cloud of a live flight; its other packs stay as they are."""
+    site, dir_, job_id, attempt = job["site"], job["dir"], job["jobId"], job["attempt"]
+    prefix = f"sites/{site}/{dir_}"
+    name = f"pc{pack_tag(job_id, attempt)}"
+    key = job["inputs"]["pointcloud"]
+    work = os.path.join(WORK, f"{job_id}-{attempt}")
+    src, out, packs_dir = (os.path.join(work, d) for d in ("in", "out", "packs"))
+    st = Status(gw, job)
+    st.start_heartbeat()
+    state = {"uploaded": {}}
+    ask = publish_gate(gw, job, None)
+
+    def gate():
+        if st.superseded():
+            raise Stopped(STOPPED)
+        ask()
+
+    try:
+        shutil.rmtree(work, ignore_errors=True)
+        for d in (src, out, packs_dir):
+            os.makedirs(d)
+        for role in ("ortho", "dsm", "mesh"):
+            st.data["steps"][role] = "skipped"
+
+        # 1. check: the flight is live, the points are in the site's system and near its surface
+        st.step("check", "running")
+        current = live_flight(gw, prefix, NO_FLIGHT_FOR_CLOUD)
+        if name in current["packs"]:
+            raise JobFailed(TOO_MANY_RETRIES)
+        source = gw.get(key, os.path.join(src, key.rsplit("/", 1)[1]))
+        cloud, reply = cloud_system(gw, job, source, st.warn)
+        for text in place_warnings(source, cloud, reply, current):
+            st.warn(text)
+        st.step("check", "done")
+
+        # 2. the points
+        st.step("pointcloud", "running")
+        target = os.path.join(out, "pointcloud.copc.laz")
+        assign = None
+        if not cloud.wkt:
+            assign = cloud.horizontal["wkt"]
+            st.warn(NO_CLOUD_SYSTEM)
+        cloud_to_copc(source, target, os.path.join(work, "copc-tmp"), assign)
+        os.remove(source)
+        about = describe_cloud(target, True)
+        st.step("pointcloud", "done")
+
+        # 3. publish: the flight as it is now, with the new pack first
+        st.step("publish", "running")
+        index = build_pack(name, [("pointcloud.copc.laz", target)], packs_dir, site=site, dir=dir_)
+        os.remove(target)
+        state["uploaded"][name] = index["chunks"]
+        current = live_flight(gw, prefix, NO_FLIGHT_FOR_CLOUD)
+        publish(gw, site, dir_, cloud_only_entry(current, about, name), [(index, packs_dir)], [], gate=gate)
+        del state["uploaded"][name]  # live
+        st.step("publish", "done")
+        st.live(["2d", "3d"])
+        _quietly(retire, gw, prefix, [p for p in current["packs"] if CLOUD_PACK.match(p)], sleep, gate)
+        _quietly(gw.delete, key)
+        st.finish("done")
+    except Exception as e:
+        if isinstance(e, JobFailed):
+            message = str(e)
+        else:
+            traceback.print_exc()
+            message = f"The conversion failed at the {st.current} step. Retry it."
+        if not isinstance(e, Stopped) and message != NO_FLIGHT_FOR_CLOUD:
+            message += KEPT
+        st.finish("failed", message)
+        _clean_up(gw, prefix, state)
+    finally:
+        st.stop_heartbeat()
+        shutil.rmtree(work, ignore_errors=True)
+
+
 def _clean_up(gw, prefix, state):
     """Failed or stopped: delete the pack objects this attempt uploaded that no flight.json
     names. Nothing else: the packs of the flight that was live are not this attempt's to
@@ -832,13 +959,87 @@ def size_check(role, size):
 
 # ---------- steps that need GDAL / PDAL / Obj2Tiles
 
-def check(gw, job, local):
-    """Reads every file's system, claims the site's, and fails on any mismatch.
-    Returns (claim reply, {role: Detected})."""
+def _known(datum):
+    return bool(datum) and datum != "none"
+
+
+def cloud_system(gw, job, path, warn):
+    """A LiDAR file's system, checked against the site's: (Detected, claim reply). Its `horizontal`
+    is always filled (the site's when the file names none; `wkt` then stays "").
+
+    LiDAR software often leaves the height system out, and so do some elevation models, so heights
+    are refused only when both sides name one and they differ; otherwise the job says so."""
     import crsinfo
 
-    found = {}
+    try:
+        d = crsinfo.detect(path)
+    except crsinfo.UnsupportedUnit as e:
+        raise JobFailed(unit_message("pointcloud", getattr(e, "unit", ""), getattr(e, "heights", False)))
+    size_check("pointcloud", crsinfo.size_of(path))
+    if d.geographic:
+        raise JobFailed(CLOUD_GEOGRAPHIC)
+    try:  # a claim without a system changes nothing: it answers the site's
+        reply = gw.claim({"jobId": job["jobId"], "attempt": job["attempt"], "site": job["site"],
+                          "horizontal": None, "vertical": None, "grid": None})
+    except default_gateway.Refused as e:
+        if e.status == 409:
+            raise Stopped(STOPPED)
+        raise
+    site_h, site_v = reply.get("horizontal") or {}, reply.get("vertical") or {}
+    if not d.horizontal:
+        if not site_h.get("wkt"):
+            raise JobFailed(CLOUD_NO_SYSTEM)
+        d.horizontal, d.wkt = dict(site_h), ""
+    elif site_h.get("wkt") and not crsinfo.same_horizontal(d.wkt, site_h["wkt"]):
+        raise JobFailed(crsinfo.describe_mismatch(d.horizontal, site_h, "horizontal"))
+    ours, theirs = (d.vertical or {}).get("datum"), site_v.get("datum")
+    if _known(ours) and _known(theirs) and ours != theirs:
+        raise JobFailed(crsinfo.describe_mismatch(d.vertical, site_v, "vertical"))
+    if not _known(ours) or (site_v and not _known(theirs)):
+        warn(CLOUD_HEIGHTS)
+    return d, reply
+
+
+def place_warnings(path, cloud, reply, flight):
+    """What looks wrong about where a flight's new points are, from the file's header."""
+    import crsinfo
+
+    _, (x0, y0, z0, x1, y1, z1) = crsinfo.cloud_box(path)
+    out = []
+    grid = reply.get("grid")
+    if grid:
+        w, s, e, n = crsinfo.bounds_3857(cloud.horizontal["wkt"], (x0, x1), (y0, y1))
+        if w > grid[2] or e < grid[0] or s > grid[3] or n < grid[1]:
+            out.append(CLOUD_AWAY)
+    ground = flight.get("dsmRangeFt")
+    if isinstance(ground, list) and len(ground) == 2:
+        k = flight_heights(cloud.vertical, cloud.horizontal["unit"])["toFt"]
+        above, below = z0 * k - ground[1], ground[0] - z1 * k
+        if max(above, below) > 0:
+            out.append(CLOUD_HIGH.format(feet=f"{max(above, below, 1):,.0f}", way="above" if above > 0 else "below"))
+    return out
+
+
+def describe_cloud(path, alone):
+    """flight.json's `cloud`. A flight must not fail over it: {} when it can't be read."""
+    import lidar
+    try:
+        return lidar.describe(path, alone)
+    except Exception:
+        traceback.print_exc()
+        return {}
+
+
+def check(gw, job, local, cloud=None):
+    """Reads every file's system, claims the site's, and fails on any mismatch.
+    Returns (claim reply, {role: Detected}). `cloud`: the system of the LiDAR file the
+    rasters were made from (cloud_system); they are all in it."""
+    import crsinfo
+
+    found = {role: cloud for role in local} if cloud else {}
     for role, path in local.items():
+        if cloud:
+            break
         try:
             found[role] = crsinfo.detect(path)
         except crsinfo.UnsupportedUnit as e:
@@ -853,12 +1054,14 @@ def check(gw, job, local):
                             "Export it again from PIX4Dmatic with one.")
     ortho = found["ortho"]
     for role, d in found.items():
-        if d.horizontal and not crsinfo.same_horizontal(ortho.wkt, d.wkt):
+        if d.horizontal and not cloud and not crsinfo.same_horizontal(ortho.wkt, d.wkt):
             raise JobFailed(f"The files are in different coordinate systems: the orthomosaic is in "
                             f"{ortho.horizontal['name']}, the {ROLE_NAMES[role]} in {d.horizontal['name']}. "
                             "Export them again in one system.")
 
-    vertical = flight_vertical(found)
+    # What the site compares with: a LiDAR file without a system has the site's.
+    own_wkt = ortho.wkt or ortho.horizontal["wkt"]
+    vertical = cloud.vertical if cloud else flight_vertical(found)
     grid = site_grid(crsinfo.footprint_3857(local["dsm"])) if "dsm" in local else None
 
     def claim(horizontal):
@@ -872,7 +1075,7 @@ def check(gw, job, local):
 
     reply = claim(ortho.horizontal)
     site_h = reply.get("horizontal") or {}
-    if not site_h.get("wkt") or not crsinfo.same_horizontal(ortho.wkt, site_h["wkt"]):
+    if not site_h.get("wkt") or not crsinfo.same_horizontal(own_wkt, site_h["wkt"]):
         raise JobFailed(crsinfo.describe_mismatch(ortho.horizontal, site_h, "horizontal"))
     # The portal fills the site's heights and grid only for a horizontal identical to the stored
     # one (code and WKT). The same system written differently (a custom WKT) passes the check
@@ -885,13 +1088,14 @@ def check(gw, job, local):
             raise
         except Exception as e:
             print(f"second claim failed: {e}", flush=True)
-    if vertical and reply.get("vertical") and vertical["datum"] != reply["vertical"]["datum"]:
+    # (cloud_system has compared a LiDAR file's heights already, by its own rule.)
+    if not cloud and vertical and reply.get("vertical") and vertical["datum"] != reply["vertical"]["datum"]:
         raise JobFailed(crsinfo.describe_mismatch(vertical, reply["vertical"], "vertical"))
     # The reply's WKT goes to PDAL as an argument later (audit E-05): it must still be a system
     # osr reads and the same one, whichever claim it came from.
     final_wkt = (reply.get("horizontal") or {}).get("wkt")
     if (not isinstance(final_wkt, str) or len(final_wkt) > MAX_WKT
-            or not crsinfo.same_horizontal(ortho.wkt, final_wkt)):
+            or not crsinfo.same_horizontal(own_wkt, final_wkt)):
         raise JobFailed(crsinfo.describe_mismatch(ortho.horizontal, reply.get("horizontal") or {}, "horizontal"))
     return reply, found
 
