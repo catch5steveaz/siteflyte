@@ -47,7 +47,7 @@ export function setupMeasure3d({ instance, site, siteDef, view, sets, flightFile
   const fadeOf = (m) => (m === selected ? 1 : fades(m.kind));
 
   // ---------- DSM (volumes, and heights for markups drawn in 2D) and the measurement runs, shared with 2D
-  const runner = createMeasureRunner({ crs: siteDef, flightFile });
+  const runner = createMeasureRunner({ crs: siteDef, flightFile, compareVolumes: site.compareVolumes !== false });
   const getDsm = (f = shown) => runner.getDsm(f);
 
   // ---------- drawing objects

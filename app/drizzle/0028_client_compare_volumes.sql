@@ -1,0 +1,1 @@
+ALTER TABLE `sites` ADD `client_compare_volumes` integer DEFAULT true NOT NULL;

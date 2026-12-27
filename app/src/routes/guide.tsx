@@ -597,7 +597,8 @@ function Guide() {
               not worked, tick the box to take the difference out; surveying
               both flights to the same ground control avoids it. Clients see
               this button only on sites where you switch it on, under{" "}
-              <UI>What clients can use</UI> on the site's Manage page.
+              <UI>What clients can use</UI> on the site's Manage page. A second
+              switch there turns off volumes while comparing two dates.
             </li>
             <li>
               A <UI>Markups and measurements</UI> switch under Layers, in 2D and 3D.

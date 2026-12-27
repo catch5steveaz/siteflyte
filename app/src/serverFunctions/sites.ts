@@ -141,15 +141,16 @@ export const updateSite = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-/** Shows or hides "Cut / fill between dates" for this site's share links and its company's. */
-export const setClientCutFill = createServerFn({ method: "POST" })
+/** What this site's share links (and its company's) can use: only the switches sent change. */
+export const setClientTools = createServerFn({ method: "POST" })
   .middleware([ensureUserMiddleware])
-  .validator(codeInput.extend({ on: z.boolean() }))
+  .validator(codeInput.extend({ cutFill: z.boolean().optional(), compareVolumes: z.boolean().optional() }))
   .handler(async ({ data, context: { user } }) => {
     await requireManager(user, data.code);
+    if (data.cutFill === undefined && data.compareVolumes === undefined) return { ok: true };
     await db
       .update(sites)
-      .set({ clientCutFill: data.on })
+      .set({ clientCutFill: data.cutFill, clientCompareVolumes: data.compareVolumes })
       .where(eq(sites.code, data.code.toUpperCase()));
     return { ok: true };
   });
@@ -172,7 +173,7 @@ export const getSite = createServerFn()
       manage,
       // Only an owner may close or reopen a site.
       owner: isOwner(user),
-      site: { code: site.code, name: site.name, client: site.client, companyId: site.companyId, place: site.place, closedAt: site.closedAt, clientCutFill: site.clientCutFill },
+      site: { code: site.code, name: site.name, client: site.client, companyId: site.companyId, place: site.place, closedAt: site.closedAt, clientCutFill: site.clientCutFill, clientCompareVolumes: site.clientCompareVolumes },
       companies: await db.select({ id: companies.id, name: companies.name }).from(companies).orderBy(asc(companies.name)),
       flights: flights.map((f) => ({
         dir: String(f.dir),

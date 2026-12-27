@@ -62,6 +62,16 @@ describe("a company link", () => {
     expect(await cutFill(`/c/${TOKEN}/gft3/data/site.json`)).toBe(false);
   });
 
+  it("shows volumes between two dates until they are switched off; staff always have them", async () => {
+    const volumes = async (path: string, user: typeof STAFF | null = null) =>
+      ((await (await get(path, {}, user)).json()) as { compareVolumes: boolean }).compareVolumes;
+    expect(await volumes(`/c/${TOKEN}/gft4/data/site.json`)).toBe(true);
+    await sql(`UPDATE sites SET client_compare_volumes = 0 WHERE code = 'GFT4'`);
+    expect(await volumes(`/c/${TOKEN}/gft4/data/site.json`)).toBe(false);
+    expect(await volumes(`/c/${TOKEN}/gft3/data/site.json`)).toBe(true);
+    expect(await volumes("/data/gft4/site.json", STAFF)).toBe(true);
+  });
+
   it("never manages anything", async () => {
     expect(((await (await get(`/c/${TOKEN}/gft4/data/site.json`)).json()) as { manage: boolean }).manage).toBe(false);
     expect((await put(file("gft4").replace("/data/gft4", `/c/${TOKEN}/gft4/data`), "x", null)).status).toBe(403);

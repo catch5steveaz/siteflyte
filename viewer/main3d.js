@@ -13,7 +13,7 @@ import Tiles3D from '@giro3d/giro3d/entities/Tiles3D.js';
 import { sizeMeshCache } from './meshcache.js';
 import { setLazPerfPath } from '@giro3d/giro3d/sources/las/config.js';
 import { decoderPaths } from './decoders.js';
-import { loadSite, flightFile, renderTimeline, decorateHeader, setupSidebar, renderHandoverPanel, watchFlightUpdates, DATA_BASE } from './site.js';
+import { loadSite, hideVolumeTool, flightFile, renderTimeline, decorateHeader, setupSidebar, renderHandoverPanel, watchFlightUpdates, DATA_BASE } from './site.js';
 import { parseView, viewHash, makeSwipe, setupComparePanel } from './compare.js';
 import { siteCrs, footerText, NO_SYSTEM } from './crs.js';
 import { NO_FLIGHTS, withFlightVersion } from './flightfiles.js';
@@ -64,6 +64,7 @@ window.addEventListener('hashchange', () => location.reload()); // back/forward,
 $('timeline').hidden = view.compare;
 if (!view.compare) renderTimeline($('timeline'), site, view.flight, (f) => go({ compare: false, flight: f }));
 setupComparePanel($('compare'), site, view, go);
+hideVolumeTool(site, view.compare);
 if (!$('compare').hidden && site.flights.some((f) => has(f, 'mesh'))) {
   const note = document.createElement('p');
   note.className = 'hint';

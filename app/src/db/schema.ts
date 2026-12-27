@@ -63,6 +63,8 @@ export const sites = sqliteTable("sites", {
   place: text("place").notNull().default(""),
   // Whether share links show "Cut / fill between dates" on the map. Staff always have it.
   clientCutFill: integer("client_cut_fill", { mode: "boolean" }).notNull().default(false),
+  // Whether share links get volumes while comparing two dates (the yards added and removed).
+  clientCompareVolumes: integer("client_compare_volumes", { mode: "boolean" }).notNull().default(true),
   client: text("client"),
   // The site's coordinate system, set once (the first flight
   // upload claims it). All null until then. The claim is provisional until the job that

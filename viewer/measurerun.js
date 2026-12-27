@@ -45,6 +45,8 @@ export function dsmCache({ max = MAX_DSM_HANDLES, open, release = releaseDsm }) 
   };
 }
 
+export const ONE_DATE_VOLUMES = 'Volumes are measured on one date at a time here. Click Exit compare to see this one.';
+
 const isAbort = (e, signal) => signal?.aborted || e?.name === 'AbortError';
 const percent = (f) => `Computing… ${Math.round(100 * f)}%`;
 
@@ -52,8 +54,9 @@ const percent = (f) => `Computing… ${Math.round(100 * f)}%`;
  * @param crs        the site system (crs.js siteCrs): hToFt turns the analysis DSM's pixels into feet, and
  *                   vToFt its heights, unless the flight has its own (heights.toFt)
  * @param flightFile (flight, name) → same-origin path of a flight file
+ * @param compareVolumes false: volumes are for one date at a time (the site's switch for share links)
  */
-export function createMeasureRunner({ crs, flightFile, origin = globalThis.location?.origin ?? '', open = openDsm, release = releaseDsm, updated = flightWasUpdated }) {
+export function createMeasureRunner({ crs, flightFile, compareVolumes = true, origin = globalThis.location?.origin ?? '', open = openDsm, release = releaseDsm, updated = flightWasUpdated }) {
   // Analysis DSM: the native-CRS COG (the site's grid, exact pixel area).
   const cache = dsmCache({ open, release });
   const getDsm = (f) => {
@@ -76,6 +79,7 @@ export function createMeasureRunner({ crs, flightFile, origin = globalThis.locat
     const ctl = volumeCtl = start(volumeCtl);
     const { signal } = ctl;
     const live = () => volumeCtl === ctl && !signal.aborted;
+    if (flights.length > 1 && !compareVolumes) { volumeCtl = null; show(ONE_DATE_VOLUMES); return null; }
     show('Computing volume…');
     const opts = {
       base, custom, maxPixels: full ? Infinity : QUICK_MAX_PIXELS, vertexZ: vertexZ ?? undefined, signal,

@@ -26,7 +26,7 @@ import { computeVolume, computeChange, sampleHeights } from './volume.js';
 import { fmt, planarLength, planarArea, distanceText, areaText, vertexZFt, pointText } from './measure.js';
 import { createMeasureRunner } from './measurerun.js';
 import { siteCrs, flightDisplayFt, footerText, NO_SYSTEM } from './crs.js';
-import { loadSite, flightFile, renderTimeline, decorateHeader, setupSidebar, renderHandoverPanel, watchFlightUpdates, DATA_BASE } from './site.js';
+import { loadSite, hideVolumeTool, flightFile, renderTimeline, decorateHeader, setupSidebar, renderHandoverPanel, watchFlightUpdates, DATA_BASE } from './site.js';
 import { esriKey } from './settings.js';
 import GeoJSON from 'ol/format/GeoJSON.js';
 import { parseView, viewHash, makeSwipe, setupComparePanel } from './compare.js';
@@ -409,7 +409,7 @@ function describe(geom) {
 }
 
 // --- Volume, change and profile runs, and the open DSMs: measurerun.js (shared with 3D).
-const runner = createMeasureRunner({ crs, flightFile });
+const runner = createMeasureRunner({ crs, flightFile, compareVolumes: site.compareVolumes !== false });
 const getDsm = (f = flight) => runner.getDsm(f);
 // A volume markup made in 3D keeps its picked heights: 2D then uses them for the base, like 3D does.
 let lastVolumeRing = null, lastVolumeZ = null, lastVolumeFeature = null;
@@ -1140,6 +1140,7 @@ function applyView(v) {
     cs.on('change', () => { if (cs.getState() === 'error') status(`Elevation change unavailable: ${cs.getError()?.message ?? 'the two DSMs are not on the same grid'}`); });
   }
   $('lyr-ortho-name').textContent = flight.lidarMap && (!v.compare || v.b.lidarMap) ? 'LiDAR map' : 'Orthomosaic';
+  if (hideVolumeTool(site, v.compare) && tool === 'Volume') setTool('none');
   syncLayers();
   panos.setFlight(flight.dir); // compare: flight 1's panoramas
   swipe.show(v.compare, v.compare ? v.split : undefined);

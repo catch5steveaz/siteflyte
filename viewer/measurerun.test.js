@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createMeasureRunner, volumeMarkupLabel } from './measurerun.js';
+import { createMeasureRunner, volumeMarkupLabel, ONE_DATE_VOLUMES } from './measurerun.js';
 
 // A flat fake DSM, 20 × 20 one-unit pixels, all `height`; `delay` ms per read.
 function fakeDsm(height, delay = 0) {
@@ -46,6 +46,15 @@ test('a newer volume run wins; the older one shows nothing', async () => {
   assert.ok(await fast);
   assert.ok(shown.some((t) => t.startsWith('Volume · F')));
   assert.ok(!shown.some((t) => t.startsWith('Volume · S')));
+});
+
+test('volumes between two dates can be switched off; one date still works', async () => {
+  let opened = 0;
+  const runner = createMeasureRunner({ crs, flightFile, compareVolumes: false, origin: '', open: async () => { opened++; return fakeDsm(10); } });
+  const shown = [], opts = { ring: square, base: 'custom', custom: 8, full: false }, a = { dir: 'a', date: 'A' }, b = { dir: 'b', date: 'B' };
+  assert.equal(await runner.volume({ ...opts, flights: [a, b] }, (t) => shown.push(t)), null);
+  assert.deepEqual([shown, opened], [[ONE_DATE_VOLUMES], 0]);
+  assert.ok(await runner.volume({ ...opts, flights: [a] }, () => {}));
 });
 
 test('a failed run says so', async () => {

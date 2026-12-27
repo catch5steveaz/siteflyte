@@ -29,6 +29,14 @@ export async function loadSite() {
   return site;
 }
 
+// The Volume tool is left out while comparing two dates when the site's switch for share links is off
+// (compareVolumes: false). Returns whether it is left out now.
+export function hideVolumeTool(site, comparing) {
+  const hide = comparing && site.compareVolumes === false;
+  document.body.classList.toggle('no-compare-volume', hide);
+  return hide;
+}
+
 // null when the site has no flights yet.
 export function currentFlight(site) {
   return pickFlight(site.flights, location.hash.slice(1));

@@ -46,7 +46,7 @@ import {
   resetCoordinateSystem,
   restoreDeletedFlight,
   restoreDeletedItem,
-  setClientCutFill,
+  setClientTools,
   setShareEnabled,
 } from "@/serverFunctions/sites";
 
@@ -322,12 +322,20 @@ function ManagePanel({ code, data }: { code: string; data: Loaded }) {
         description="For everyone who opens this site from a share link, its own or its company’s. You and your team always have every tool."
       >
         <Card padding={4}>
-          <Switch
-            label="Cut / fill between dates"
-            description="The yards removed, added and hauled away between two flights, with the truckload and ton estimate. “Public” links never show it."
-            value={data.site.clientCutFill}
-            changeAction={(on) => run(() => setClientCutFill({ data: { code, on } }))}
-          />
+          <VStack gap={4}>
+            <Switch
+              label="Cut / fill between dates"
+              description="The yards removed, added and hauled away between two flights, with the truckload and ton estimate. “Public” links never show it."
+              value={data.site.clientCutFill}
+              changeAction={(on) => run(() => setClientTools({ data: { code, cutFill: on } }))}
+            />
+            <Switch
+              label="Volumes while comparing two dates"
+              description="The yards added and removed inside an area drawn with the Volume tool. When off, clients can still compare two dates by eye and measure a volume on one date."
+              value={data.site.clientCompareVolumes}
+              changeAction={(on) => run(() => setClientTools({ data: { code, compareVolumes: on } }))}
+            />
+          </VStack>
         </Card>
       </Block>
 

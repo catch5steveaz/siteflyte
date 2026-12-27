@@ -436,6 +436,8 @@ async function siteJson(
       // Whether the map offers "Cut / fill between dates": staff always, share links when the
       // site's switch is on. The viewer never offers it where there is no measuring ("none").
       cutFill: manage || site.clientCutFill,
+      // The same for volumes while comparing two dates, in 2D and 3D.
+      compareVolumes: manage || site.clientCompareVolumes,
     },
     { headers: { "cache-control": "no-store" } },
   );
