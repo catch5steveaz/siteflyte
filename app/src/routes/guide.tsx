@@ -574,7 +574,8 @@ function Guide() {
               its <UI>Material</UI> in the panel on the right. Its color, tons
               and value follow. The list of materials is under{" "}
               <UI>Materials</UI> on the map: each company has its own, used on
-              all of its sites, and only you and your team can change it.{" "}
+              all of its sites, and only you and your team can change it. A
+              price can be per cubic yard, with no density needed, or per ton.{" "}
               <UI>Stockpile report (PDF)</UI> measures every one on the flight
               you choose. Clients see materials, volumes and tons; they see
               dollar values only where you switch them on, under{" "}

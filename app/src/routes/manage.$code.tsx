@@ -337,7 +337,7 @@ function ManagePanel({ code, data }: { code: string; data: Loaded }) {
             />
             <Switch
               label="Stockpile dollar values"
-              description="What each stockpile is worth, on the map and in the stockpile report. Clients always see its material, volume and tons."
+              description="What each stockpile is worth, on the map and in the stockpile report. Clients always see its material and volume, and its tons if you set a density."
               value={data.site.clientStockValues}
               changeAction={(on) => run(() => setClientTools({ data: { code, stockValues: on } }))}
             />

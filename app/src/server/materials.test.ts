@@ -94,9 +94,14 @@ describe("materials", () => {
 });
 
 describe("parseMaterials", () => {
+  it("keeps what a price is for, per ton unless it says otherwise", () => {
+    const items = [gravel, { ...gravel, id: SAND, name: "Sand", density: null, value: 15.5, per: "yd" }];
+    expect(parseMaterials(list(items))?.items.map((m) => [m.density, m.value, m.per])).toEqual([[1.4, 12.5, "ton"], [null, 15.5, "yd"]]);
+  });
+
   it("refuses what the panel would never send", () => {
     expect(parseMaterials(list([gravel, { ...gravel, id: SAND, name: "Sand", density: null, value: null }]))?.items).toHaveLength(2);
-    for (const bad of [{ name: "" }, { color: "red" }, { density: -1 }, { value: "5" }, { id: "x" }, { density: Number.NaN }])
+    for (const bad of [{ name: "" }, { color: "red" }, { density: -1 }, { value: "5" }, { id: "x" }, { density: Number.NaN }, { per: "load" }])
       expect(parseMaterials(list([{ ...gravel, ...bad }]))).toBeNull();
     expect(parseMaterials(list([gravel, { ...gravel, id: SAND, name: "GRAVEL" }]))).toBeNull();
     expect(parseMaterials({ ...list([]), currency: "" })).toBeNull();

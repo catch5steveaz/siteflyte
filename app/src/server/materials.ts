@@ -1,4 +1,4 @@
-// The materials stockpiles are labeled with (name, color, tons per yd³, value per ton), and how they
+// The materials stockpiles are labeled with (name, color, tons per yd³, value per ton or per yd³), and how they
 // look on the map. Each company has its own list, used on all of its sites; a site in no company has
 // a list of its own. A markup keeps only the material's id (markups.material), so one from another
 // company's list names nothing here and the stockpile shows as undefined.
@@ -13,8 +13,10 @@ export type Material = {
   color: string;
   /** Tons per yd³, or null when it isn't weighed. */
   density: number | null;
-  /** In the list's currency, per ton, or null. */
+  /** In the list's currency, per ton or per yd³ (`per`), or null. */
   value: number | null;
+  /** What `value` is for one of. Lists saved before there was a choice don't have it: per ton. */
+  per?: "ton" | "yd";
 };
 export type MaterialList = {
   currency: string;
@@ -53,9 +55,10 @@ export function parseMaterials(body: unknown): MaterialList | null {
     if (!name || name.length > 40 || names.has(name.toLowerCase())) return null;
     if (typeof it.color !== "string" || !COLOR.test(it.color)) return null;
     if (density === undefined || value === undefined) return null;
+    if (it.per !== undefined && it.per !== "ton" && it.per !== "yd") return null;
     ids.add(it.id);
     names.add(name.toLowerCase());
-    items.push({ id: it.id, name, color: it.color.toLowerCase(), density, value });
+    items.push({ id: it.id, name, color: it.color.toLowerCase(), density, value, per: it.per ?? "ton" });
   }
   return { currency, undefinedColor: b.undefinedColor.toLowerCase(), showFill: b.showFill, items };
 }

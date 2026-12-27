@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_LIST, stockColor, stockLabel, labelYd3, reportYd3, worth, money, stockText, totals, materialOf } from './stockpiles.js';
+import { DEFAULT_LIST, stockColor, stockLabel, labelYd3, reportYd3, byYard, worth, money, stockText, totals, materialOf } from './stockpiles.js';
 import { volumeMarkupLabel } from './measurerun.js';
 import { mapLabel, listLabel } from './marks.js';
 import { frameOf, scaleBar, toMercator } from './orthopicture.js';
@@ -35,6 +35,17 @@ test('the report shows the map\'s number on the flight it was saved on', () => {
   assert.deepEqual(reportYd3(m, '2026-12-04', 900), { yd3: 900, changed: 1234.6 });
   assert.deepEqual(reportYd3(m, '2026-11-02', 1229.9), { yd3: 1229.9 });
   assert.deepEqual(reportYd3(m, null, 1229.9), { yd3: 1229.9 });
+});
+
+test('a price per yd³ needs no density', () => {
+  const caliche = { id: 'c', name: 'Caliche', color: '#ffffff', density: null, value: 15.5, per: 'yd' };
+  assert.deepEqual(worth(22562.93, caliche), { tons: null, value: 349725.42 });
+  assert.deepEqual(worth(100, { ...caliche, density: 1.5 }), { tons: 150, value: 1550 });
+  assert.equal(byYard(gravel), false); // saved before there was a choice
+  const l = { ...list, items: [caliche] };
+  assert.equal(stockText(l, { material: 'c', label: 'Volume · 100.0 yd³ cut' }), 'Worth $1,550.00 at $15.50 per yd³');
+  const t = totals([{ yd3: 100, material: caliche }, { yd3: 10, material: null }]);
+  assert.deepEqual([t.tons, t.value, t.noValue], [null, 1550, 1]);
 });
 
 test('tons and value', () => {

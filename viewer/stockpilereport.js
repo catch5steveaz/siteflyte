@@ -7,7 +7,7 @@ import { orgName, contactOf } from './settings.js';
 import { siteCrs } from './crs.js';
 import { createMeasureRunner } from './measurerun.js';
 import { fmt, vertexZFt, heightsCaution } from './measure.js';
-import { DEFAULT_LIST, materialOf, reportYd3, stockColor, worth, money, totals } from './stockpiles.js';
+import { DEFAULT_LIST, materialOf, reportYd3, stockColor, byYard, worth, money, totals } from './stockpiles.js';
 import { openOrtho, toMercator, frameOf, drawOutline, drawNumber, drawScale } from './orthopicture.js';
 
 const $ = (id) => document.getElementById(id);
@@ -50,7 +50,7 @@ async function measure(f, v) {
   return measured.get(key);
 }
 
-const dash = '<span title="No density or value set">–</span>';
+const dash = '<span title="Not set">–</span>';
 const cell = (v, show) => `<td class="n">${v === null ? dash : show(v)}</td>`;
 const swatch = (color) => `<i class="sw" style="background:${esc(color)}"></i>`;
 
@@ -68,9 +68,18 @@ async function render() {
     const r = await measure(f, v);
     if (mine !== run) return;
     if (r instanceof Error) failed.push({ v, why: r.message });
-    else piles.push({ v, r, ...reportYd3(v, onlyOn(f) ? f.date : null, r.cutYd3), material: materialOf(list, v.material), part: r.outsideFootprint || r.nodataPixels > 0 });
+    else {
+      const { yd3, changed } = reportYd3(v, onlyOn(f) ? f.date : null, r.cutYd3);
+      // As shown, so that volume times price on the page is the value beside it.
+      piles.push({ v, r, yd3: Math.round(yd3 * 10) / 10, changed, material: materialOf(list, v.material), part: r.outsideFootprint || r.nodataPixels > 0 });
+    }
   }
-  const t = totals(piles), cash = (v) => esc(money(list.currency, v));
+  const t = totals(piles), priced = t.rows.filter((g) => g.value !== null).map((g) => g.material);
+  // Cents when it is all by the yd³ (volume times price); tons are too rough for them.
+  const yards = priced.length > 0 && priced.every(byYard), mixed = !yards && priced.some(byYard);
+  const cash = (v) => esc(money(list.currency, v, yards ? 2 : 0));
+  const priceHead = `<th class="n">Price${mixed ? '' : ` per ${yards ? 'yd³' : 'ton'}`}</th>`;
+  const price = (m) => cell(m?.value ?? null, (x) => esc(money(list.currency, x, 2)) + (mixed ? `/${byYard(m) ? 'yd³' : 'ton'}` : ''));
   const tons = t.tons !== null, value = t.value !== null;
   const made = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
   const caution = heightsCaution([f]);
@@ -79,8 +88,8 @@ async function render() {
     ...failed.map(({ v, why }) => `${pileName(v)} could not be measured on this flight and is not in the totals: ${why}`),
     ...piles.filter((p) => p.part).map((p) => `${pileName(p.v)} is only partly covered by this flight, so its volume is low.`),
     ...piles.filter((p) => p.changed !== undefined).map((p) => `${pileName(p.v)} measures ${fmt(p.yd3, 1)} yd³ now, not the ${fmt(p.changed, 1)} yd³ shown on the map. The flight may have been replaced since it was drawn.`),
-    tons && t.noTons ? `The tons${value ? ' and value' : ''} leave out ${t.noTons} stockpile${t.noTons === 1 ? '' : 's'} with no density set.` : '',
-    value && t.rows.some((g) => g.tons !== null && g.value === null) ? 'The value leaves out materials with no price set.' : '',
+    tons && t.noTons ? `The tons leave out ${t.noTons} stockpile${t.noTons === 1 ? '' : 's'} with no density set.` : '',
+    value && t.noValue ? `The value leaves out ${t.noValue} stockpile${t.noValue === 1 ? '' : 's'} with no price set.` : '',
   ].filter(Boolean);
   $('sheet').innerHTML = `
     <header class="head"><img src="/brand-logo.png" alt="" /><div class="org">${esc(orgName(site))}</div>
@@ -92,18 +101,19 @@ async function render() {
     <figure><canvas id="over"></canvas></figure>
     ${notes.map((n) => `<p class="warn">${esc(n)}</p>`).join('')}
     <h2>By material</h2>
-    <table><thead><tr><th>Material</th><th class="n">Stockpiles</th><th class="n">Volume (yd³)</th>${tons ? '<th class="n">Tons per yd³</th><th class="n">Tons</th>' : ''}${value ? '<th class="n">Per ton</th><th class="n">Value</th>' : ''}</tr></thead>
-      <tbody>${t.rows.map((g) => `<tr><td>${swatch(g.material?.color ?? list.undefinedColor)}${esc(g.material?.name ?? 'Undefined')}</td><td class="n">${g.count}</td><td class="n">${fmt(g.yd3, 0)}</td>
-        ${tons ? cell(g.material?.density ?? null, (x) => fmt(x)) + cell(g.tons, (x) => fmt(x, 0)) : ''}${value ? cell(g.material?.value ?? null, (x) => esc(money(list.currency, x, 2))) + cell(g.value, cash) : ''}</tr>`).join('')}</tbody>
-      <tfoot><tr><td>Total</td><td class="n">${t.count}</td><td class="n">${fmt(t.yd3, 0)}</td>${tons ? `<td></td><td class="n">${fmt(t.tons, 0)}</td>` : ''}${value ? `<td></td><td class="n">${cash(t.value)}</td>` : ''}</tr></tfoot></table>
+    <table><thead><tr><th>Material</th><th class="n">Stockpiles</th><th class="n">Volume (yd³)</th>${tons ? '<th class="n">Tons per yd³</th><th class="n">Tons</th>' : ''}${value ? `${priceHead}<th class="n">Value</th>` : ''}</tr></thead>
+      <tbody>${t.rows.map((g) => `<tr><td>${swatch(g.material?.color ?? list.undefinedColor)}${esc(g.material?.name ?? 'Undefined')}</td><td class="n">${g.count}</td><td class="n">${fmt(g.yd3, 1)}</td>
+        ${tons ? cell(g.material?.density ?? null, (x) => fmt(x)) + cell(g.tons, (x) => fmt(x, 0)) : ''}${value ? price(g.material) + cell(g.value, cash) : ''}</tr>`).join('')}</tbody>
+      <tfoot><tr><td>Total</td><td class="n">${t.count}</td><td class="n">${fmt(t.yd3, 1)}</td>${tons ? `<td></td><td class="n">${fmt(t.tons, 0)}</td>` : ''}${value ? `<td></td><td class="n">${cash(t.value)}</td>` : ''}</tr></tfoot></table>
     <h2>Stockpiles</h2>
-    <table><thead><tr><th>No.</th><th>Stockpile</th><th>Material</th><th class="n">Footprint (ft²)</th><th class="n">Volume (yd³)</th>${tons ? '<th class="n">Tons</th>' : ''}${value ? '<th class="n">Value</th>' : ''}</tr></thead>
+    <table><thead><tr><th>No.</th><th>Stockpile</th><th>Material</th><th class="n">Footprint (ft²)</th><th class="n">Volume (yd³)</th>${tons ? '<th class="n">Tons</th>' : ''}${value ? `${priceHead}<th class="n">Value</th>` : ''}</tr></thead>
       <tbody>${piles.map((p) => { const w = worth(p.yd3, p.material); return `<tr><td>${p.v.n}</td><td>${esc(pileName(p.v))}<button type="button" class="drop" data-drop="${esc(p.v.id)}" title="Leave it out of this report" aria-label="Leave ${esc(pileName(p.v))} out of this report">×</button></td>
-        <td>${swatch(tint(p.v))}${esc(p.material?.name ?? 'Undefined')}</td><td class="n">${fmt(p.r.polygonAreaFt2, 0)}</td><td class="n">${fmt(p.yd3, 1)}</td>${tons ? cell(w.tons, (x) => fmt(x, 0)) : ''}${value ? cell(w.value, cash) : ''}</tr>`; }).join('')}</tbody></table>
+        <td>${swatch(tint(p.v))}${esc(p.material?.name ?? 'Undefined')}</td><td class="n">${fmt(p.r.polygonAreaFt2, 0)}</td><td class="n">${fmt(p.yd3, 1)}</td>${tons ? cell(w.tons, (x) => fmt(x, 0)) : ''}${value ? price(p.material) + cell(w.value, cash) : ''}</tr>`; }).join('')}</tbody>
+      <tfoot><tr><td colspan="4">Total</td><td class="n">${fmt(t.yd3, 1)}</td>${tons ? `<td class="n">${fmt(t.tons, 0)}</td>` : ''}${value ? `<td></td><td class="n">${cash(t.value)}</td>` : ''}</tr></tfoot></table>
     ${$('pics').checked ? `<h2>Pictures</h2><div class="piles">${piles.map((p) => { const w = worth(p.yd3, p.material); return `<div class="pile" data-id="${esc(p.v.id)}"><h3>${p.v.n} · ${esc(pileName(p.v))}</h3><canvas></canvas>
-      <p>${swatch(tint(p.v))}${esc(p.material?.name ?? 'Undefined')} · ${fmt(p.yd3, 1)} yd³${w.tons === null ? '' : ` · ${fmt(w.tons, 0)} tons`}${w.value === null ? '' : ` · ${cash(w.value)}`}</p>${p.v.description ? `<p class="note">${esc(p.v.description)}</p>` : ''}</div>`; }).join('')}</div>` : ''}`
+      <p>${swatch(tint(p.v))}${esc(p.material?.name ?? 'Undefined')} · ${fmt(p.yd3, 1)} yd³${w.tons === null ? '' : ` · ${fmt(w.tons, 0)} tons`}${w.value === null ? '' : `${byYard(p.material) ? ` × ${esc(money(list.currency, p.material.value, 2))} = ` : ' · '}${cash(w.value)}`}</p>${p.v.description ? `<p class="note">${esc(p.v.description)}</p>` : ''}</div>`; }).join('')}</div>` : ''}`
     : `<p>${volumes.length ? 'No stockpiles to report with these choices.' : 'No stockpiles yet. On the map, draw round each one with the Volume tool and pick its material.'}</p>${notes.map((n) => `<p class="warn">${esc(n)}</p>`).join('')}`}
-    <footer class="foot">Volumes are the material above a surface stretched between the corners of each outline, measured on this flight's elevation model.${tons ? ' Tons are the volume times the density set for the material.' : ''}${contactHtml(contactOf(site)) ? `<br>${contactHtml(contactOf(site))}` : ''}</footer>`;
+    <footer class="foot">Volumes are the material above a surface stretched between the corners of each outline, measured on this flight's elevation model.${tons ? ' Tons are the volume times the density set for the material.' : ''}${yards ? ' Value is the volume times the price per cubic yard.' : ''}${contactHtml(contactOf(site)) ? `<br>${contactHtml(contactOf(site))}` : ''}</footer>`;
   for (const b of document.querySelectorAll('[data-drop]')) b.onclick = () => { left.add(b.dataset.drop); render(); };
   $('busy').textContent = '';
   if (piles.length) {

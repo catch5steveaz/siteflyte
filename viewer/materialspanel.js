@@ -1,6 +1,6 @@
 // The Materials panel (staff): the list stockpiles are labeled from, and how they look on the map.
 // Every change is saved at once, for all of the company's sites.
-import { DEFAULT_LIST, money } from './stockpiles.js';
+import { DEFAULT_LIST, byYard, money } from './stockpiles.js';
 import { fmt } from './measure.js';
 
 const COLORS = ['#66ff33', '#66ffff', '#2f6bff', '#ff3b30', '#ff8c1a', '#a970ff', '#ff4fd8', '#c49a6c', '#9aa3ae', '#ffffff'];
@@ -32,7 +32,7 @@ export function showMaterials({ list, used, save, changed }) {
       <label>Name <input name="name" maxlength="40" required autocomplete="off" /></label>
       <label>Color <input name="color" type="color" /></label>
       <label class="mat-opt"><input type="checkbox" name="hasDensity" /> Density <span><input name="density" type="number" min="0.01" max="20" step="any" inputmode="decimal" aria-label="Density, tons per cubic yard" /> tons/yd³</span></label>
-      <label class="mat-opt"><input type="checkbox" name="hasValue" /> Value <span><input name="value" type="number" min="0.01" max="1000000" step="any" inputmode="decimal" aria-label="Value per ton" /> <i class="mat-per"></i></span></label>
+      <label class="mat-opt"><input type="checkbox" name="hasValue" /> Price <span><input name="value" type="number" min="0.01" max="1000000" step="any" inputmode="decimal" aria-label="Price" /> <i class="mat-per"></i> per <select name="per" aria-label="Price per"><option value="yd">yd³</option><option value="ton">ton</option></select></span></label>
       <div class="mat-act"><button type="submit" class="plan-btn primary">Save material</button><button type="button" class="plan-btn mat-cancel">Cancel</button></div>
     </form>
     <p class="mat-msg" role="status"></p>
@@ -68,7 +68,7 @@ export function showMaterials({ list, used, save, changed }) {
       li.innerHTML = `<i></i><div><strong></strong><small></small></div><button type="button">${WRENCH}</button><button type="button">${BIN}</button>`;
       li.querySelector('i').style.background = m.color;
       li.querySelector('strong').textContent = m.name;
-      li.querySelector('small').textContent = [m.density && `${fmt(m.density)} tons/yd³`, m.value && `${money(now.currency, m.value, 2)} per ton`].filter(Boolean).join(' · ') || 'No density or value';
+      li.querySelector('small').textContent = [m.density && `${fmt(m.density)} tons/yd³`, m.value && `${money(now.currency, m.value, 2)} per ${byYard(m) ? 'yd³' : 'ton'}`].filter(Boolean).join(' · ') || 'No density or price';
       const [edit, del] = li.querySelectorAll('button');
       edit.title = `Change ${m.name}`; edit.setAttribute('aria-label', edit.title);
       del.title = `Delete ${m.name}`; del.setAttribute('aria-label', del.title);
@@ -86,10 +86,9 @@ export function showMaterials({ list, used, save, changed }) {
 
   const syncForm = () => {
     field('density').disabled = !field('hasDensity').checked;
-    // What a pile is worth goes by its tons, so a value needs a density.
-    field('hasValue').disabled = !field('hasDensity').checked;
-    if (field('hasValue').disabled) field('hasValue').checked = false;
-    field('value').disabled = !field('hasValue').checked;
+    // Tons come from the density, so without one a price can only be per yd³.
+    field('per').options[1].disabled = !field('hasDensity').checked;
+    field('value').disabled = field('per').disabled = !field('hasValue').checked;
     field('density').required = field('hasDensity').checked;
     field('value').required = field('hasValue').checked;
   };
@@ -102,13 +101,24 @@ export function showMaterials({ list, used, save, changed }) {
     field('density').value = m?.density ?? '';
     field('hasValue').checked = !!m?.value;
     field('value').value = m?.value ?? '';
-    q('.mat-per').textContent = `${now.currency} per ton`;
+    field('per').value = m?.density && !byYard(m) ? 'ton' : 'yd';
+    q('.mat-per').textContent = now.currency;
     say('');
     syncForm();
     field('name').focus();
   }
   function shut() { editing = null; form.hidden = true; }
-  field('hasDensity').onchange = () => { syncForm(); if (field('hasDensity').checked) field('density').focus(); };
+  field('hasDensity').onchange = () => {
+    const on = field('hasDensity').checked;
+    if (on && !field('value').value && !now.items.some(byYard)) field('per').value = 'ton';
+    if (!on && field('per').value === 'ton') {
+      // A price per ton is a different number per yd³: ask for it rather than keep it.
+      field('per').value = 'yd';
+      if (field('value').value) { field('value').value = ''; say('Without a density the price is per yd³. Type that price.'); }
+    }
+    syncForm();
+    if (on) field('density').focus(); else if (field('hasValue').checked) field('value').focus();
+  };
   field('hasValue').onchange = () => { syncForm(); if (field('hasValue').checked) field('value').focus(); };
   form.onsubmit = async (e) => {
     e.preventDefault();
@@ -119,6 +129,7 @@ export function showMaterials({ list, used, save, changed }) {
       id: editing.id, name, color: field('color').value,
       density: field('hasDensity').checked ? Number(field('density').value) : null,
       value: field('hasValue').checked ? Number(field('value').value) : null,
+      per: field('per').value,
     };
     const items = now.items.some((i) => i.id === m.id) ? now.items.map((i) => (i.id === m.id ? m : i)) : [...now.items, m];
     if (await store({ items })) shut();

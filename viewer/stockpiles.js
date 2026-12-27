@@ -35,27 +35,32 @@ export function reportYd3({ label, detail }, date, now) {
   return Math.abs(map - now) <= Math.max(15, 0.03 * now) ? { yd3: map } : { yd3: now, changed: map };
 }
 
-/** Tons and worth of this many yd³ of a material; null where the material doesn't say. */
+/** Priced by the cubic yard, so it needs no density. Otherwise by the ton. */
+export const byYard = (m) => m?.per === 'yd';
+
+/** Tons and worth (to the cent) of this many yd³ of a material; null where the material doesn't say. */
 export function worth(yd3, m) {
-  const tons = m?.density ? yd3 * m.density : null;
-  return { tons, value: tons !== null && m.value ? tons * m.value : null };
+  const tons = m?.density ? yd3 * m.density : null, units = byYard(m) ? yd3 : tons;
+  return { tons, value: units !== null && m?.value ? Math.round(units * m.value * 100) / 100 : null };
 }
 
 /** "$1,234" or "1,234 USD". */
 export const money = (currency, v, digits = 0) => (/^[a-z]/i.test(currency) ? `${fmt(v, digits)} ${currency}` : `${currency}${fmt(v, digits)}`);
 
-/** What the details panel says under a labeled stockpile; '' without a material. */
+/** What the details panel says under a labeled stockpile; '' when there are no tons or worth to tell. */
 export function stockText(list, { material, label }) {
   const m = materialOf(list, material), yd3 = labelYd3(label);
   if (!m || !Number.isFinite(yd3)) return '';
   const { tons, value } = worth(yd3, m);
-  if (tons === null) return `${m.name}: no density set, so no tons.`;
-  return `${m.name}: ${fmt(tons, 0)} tons at ${fmt(m.density)} tons/yd³` + (value === null ? '' : `\nWorth ${money(list.currency, value)} at ${money(list.currency, m.value, 2)} per ton`);
+  return [
+    tons !== null && `${m.name}: ${fmt(tons, 0)} tons at ${fmt(m.density)} tons/yd³`,
+    value !== null && `Worth ${money(list.currency, value, byYard(m) ? 2 : 0)} at ${money(list.currency, m.value, 2)} per ${byYard(m) ? 'yd³' : 'ton'}`,
+  ].filter(Boolean).join('\n');
 }
 
 /**
  * The report's sums, by material and over all. `piles`: [{ yd3, material (or null) }]. A sum of tons or
- * value covers the piles that have one; `noTons` counts those that don't.
+ * value covers the piles that have one; `noTons` and `noValue` count those that don't.
  */
 export function totals(piles) {
   const groups = new Map();
@@ -71,7 +76,7 @@ export function totals(piles) {
   // By name, undefined last.
   const rows = [...groups.values()].sort((a, b) => !a.material - !b.material || (a.material?.name ?? '').localeCompare(b.material?.name ?? ''));
   const sum = (k) => rows.reduce((s, g) => (g[k] === null ? s : (s ?? 0) + g[k]), null);
-  return { rows, count: piles.length, yd3: sum('yd3') ?? 0, tons: sum('tons'), value: sum('value'), noTons: piles.filter((p) => !p.material?.density).length };
+  return { rows, count: piles.length, yd3: sum('yd3') ?? 0, tons: sum('tons'), value: sum('value'), noTons: piles.filter((p) => !p.material?.density).length, noValue: piles.filter((p) => worth(p.yd3, p.material).value === null).length };
 }
 
 // ---------- the same in 2D and 3D
