@@ -14,6 +14,7 @@ import Modify from 'ol/interaction/Modify.js';
 import Collection from 'ol/Collection.js';
 import Feature from 'ol/Feature.js';
 import Point from 'ol/geom/Point.js';
+import Polygon from 'ol/geom/Polygon.js';
 import { renderProfile } from './profile.js';
 import ScaleLine from 'ol/control/ScaleLine.js';
 import Attribution from 'ol/control/Attribution.js';
@@ -170,12 +171,12 @@ const makeChangeSource = (f1, f2) => new GeoTIFF({
   sources: [{ url: flightFile(f1, 'dsm.cog.tif') }, { url: flightFile(f2, 'dsm.cog.tif') }],
   sourceOptions: COG_OPTS, normalize: false, interpolate: false, transition: 0,
 });
-const D = ['-', FT(2, 'k2'), FT(1, 'k1')]; // ft
+const D = ['-', ['-', FT(2, 'k2'), FT(1, 'k1')], ['var', 'off']]; // ft (off: cut / fill's level correction)
 const change = new WebGLTileLayer({
   visible: false,
   opacity: 0.9,
   style: {
-    variables: { scale: 5, dead: 0.25, k1: dsmFtOf(flight), k2: dsmFtOf(flight) }, // ± color range and no-change band, ft
+    variables: { scale: 5, dead: 0.25, off: 0, k1: dsmFtOf(flight), k2: dsmFtOf(flight) }, // ± color range and no-change band, ft
     color: ['case',
       ['!=', ['band', 1], ['band', 1]], [0, 0, 0, 0],
       ['!=', ['band', 2], ['band', 2]], [0, 0, 0, 0],
@@ -309,12 +310,20 @@ const syncLayers = () => {
   $('change-legend').hidden = !change.getVisible();
 };
 $('lyr-change').onchange = syncLayers;
-$('change-scale').onchange = (e) => {
-  const ft = Number(e.target.value);
+function setChangeScale(ft) {
+  $('change-scale').value = ft;
   change.updateStyleVariables({ scale: ft });
   $('change-max').textContent = `+${ft} ft`;
   $('change-min').textContent = `−${ft} ft`;
-};
+}
+$('change-scale').onchange = (e) => setChangeScale(Number(e.target.value));
+let changeOff = 0; // ft taken off every change shown
+function paintChange({ minFt = 0.25, offsetFt = 0, scale } = {}) {
+  changeOff = offsetFt;
+  change.updateStyleVariables({ dead: Math.max(minFt, 0.01), off: offsetFt });
+  $('change-dead').textContent = Math.max(minFt, 0.01);
+  if (scale) setChangeScale(scale);
+}
 $('lyr-ortho').onchange = syncLayers;
 const BASEMAP_KEY = 'wdd-portal-basemap';
 function setBasemap(name) {
@@ -374,7 +383,7 @@ map.on('pointermove', (e) => {
   if (change.getVisible()) {
     const v = change.getData(e.pixel);
     if (v && Number.isFinite(v[0]) && Number.isFinite(v[1])) {
-      const d = v[1] * dsmFtOf(view.b) - v[0] * dsmFtOf(view.a);
+      const d = v[1] * dsmFtOf(view.b) - v[0] * dsmFtOf(view.a) - changeOff;
       z += `  ΔZ ${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(2)} ft`;
     }
   }
@@ -451,6 +460,13 @@ function setTool(type) {
   if (type === 'Point') {
     map.getTargetElement().style.cursor = 'crosshair';
     $('result').textContent = 'Click the map to read a point\'s coordinates and elevation.';
+    return;
+  }
+  if (type === 'CutFill') { // an area for cut / fill: kept in that panel, never saved as a markup
+    cutSrc.clear();
+    draw = new Draw({ type: 'Polygon', style: cutStyle });
+    draw.on('drawend', (e) => { cutfill.drawn(toSite(e.feature.getGeometry().getCoordinates()[0])); setTimeout(() => setTool('none')); });
+    map.addInteraction(draw);
     return;
   }
   const isVol = type === 'Volume';
@@ -1055,6 +1071,47 @@ $('clear').onclick = async () => {
   measures.changed();
 })();
 
+// --- Cut / fill between two dates (cutfill.js, loaded when first opened): compare mode with the change
+// colored and a panel of quantities for the whole site, a saved area or one drawn for it.
+const cutSrc = new VectorSource();
+const cutStyle = new Style({ stroke: new Stroke({ color: '#ffffff', width: 3, lineDash: [8, 6] }), fill: new Fill({ color: 'rgba(255,255,255,.05)' }) });
+map.addLayer(new VectorLayer({ source: cutSrc, zIndex: 99, style: cutStyle }));
+let cutfill = null, cutOpen = false;
+async function openCutFill() {
+  cutOpen = true;
+  $('cutfill-open').hidden = true;
+  $('lyr-change').checked = true;
+  if (view.compare) syncLayers(); else comparePanel.start();
+  try {
+    const { setupCutFill } = await import('./cutfill.js');
+    cutfill ??= setupCutFill($('cutfill'), {
+      siteName: site.name ?? site.site,
+      getDsm,
+      areas: () => finished().filter((f) => f.getGeometry().getType() === 'Polygon').sort(byNumber)
+        .map((f) => ({ id: String(f.get('id') ?? `n${f.get('n')}`), name: `${f.get('n')}  ${f.get('name') || f.get('kind')}`, ring: toSite(f.getGeometry().getCoordinates()[0]) })),
+      drawArea: () => setTool('CutFill'),
+      outline: (ring) => {
+        cutSrc.clear();
+        if (ring) cutSrc.addFeature(new Feature(new Polygon([ring.map((p) => transform(p, crs.key, 'EPSG:3857'))])));
+      },
+      paint: paintChange,
+      swap: () => comparePanel.swap(),
+      close: closeCutFill,
+    });
+    if (cutOpen && view.compare) cutfill.show(view.a, view.b);
+  } catch (e) { closeCutFill(); status('Cut / fill could not be loaded. Reload the page and try again.'); console.error(e); }
+}
+function closeCutFill() {
+  cutOpen = false;
+  cutfill?.hide();
+  if (tool === 'CutFill') setTool('none');
+  $('cutfill-open').hidden = false;
+  $('lyr-change').checked = false;
+  paintChange();
+  syncLayers();
+}
+$('cutfill-open').firstElementChild.onclick = openCutFill;
+
 // --- Timeline / compare: swap layer sources in place; keep the camera, drawings and the last volume polygon.
 function applyView(v) {
   view = v;
@@ -1091,13 +1148,15 @@ function applyView(v) {
   renderHandoverPanel($('handover'), site, flight, v.compare);
   status(v.compare ? `Comparing ${v.a.date} and ${v.b.date}` : `${flight.date} loaded`);
   runVolume(); // same polygon, this view's surface(s)
+  if (cutOpen && !v.compare) closeCutFill(); else if (cutOpen) cutfill?.show(v.a, v.b);
   if (profileOf) openProfile(profileOf); // the new date(s)
 }
 const selectFlight = (f) => applyView({ compare: false, flight: f });
 $('site-name').textContent = site.name ?? site.site;
 decorateHeader(site);
 document.title = `${site.name ?? site.site} · Top Flight Aerial`;
-setupComparePanel($('compare'), site, view, applyView);
+const comparePanel = setupComparePanel($('compare'), site, view, applyView);
+$('cutfill-open').hidden = !comparePanel || site.markups === 'none';
 applyView(view);
 
 window.__map = map; // for debugging in the browser pane

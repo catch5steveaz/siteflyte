@@ -59,6 +59,30 @@ body { display:grid; grid-template: "top top" 44px "tl tl" auto "panel map" 1fr 
 .cmp-pick { display:flex !important; gap:8px; align-items:center; }
 .cmp-pick select { flex:1; background:#262b33; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:5px; }
 .cmp-on .tools { margin-top:6px; }
+/* Cut / fill between two dates */
+#cutfill-open { margin-top:6px; }
+.cutfill { display:grid; gap:8px; margin-top:12px; font-size:13px; }
+.cutfill p { margin:0; }
+.cutfill h2 { margin:0; }
+.cutfill h3 { margin:4px 0 0; font-size:12px; color:var(--muted); }
+.cutfill label { padding:0; }
+.cutfill select, .cutfill input[type=number] { width:100%; margin-top:3px; background:#262b33; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:5px; }
+.cutfill button { justify-self:start; background:#262b33; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:5px 10px; cursor:pointer; }
+.cutfill .result { margin:0; }
+.cf-out { display:grid; gap:8px; }
+.cf-net { padding:8px 10px; background:#262b33; border-left:4px solid #ef8a62; border-radius:6px; }
+.cf-net.in { border-color:#67a9cf; }
+.cf-net span { display:block; font-size:12px; color:var(--muted); }
+.cf-net b { font-size:20px; font-variant-numeric:tabular-nums; }
+.cutfill dl { display:grid; grid-template-columns:1fr auto; gap:3px 8px; margin:0; }
+.cutfill dd { margin:0; text-align:right; font-variant-numeric:tabular-nums; }
+.cutfill dt i { display:inline-block; width:10px; height:10px; margin-right:6px; border-radius:2px; background:#ef8a62; }
+.cutfill dt i.fill { background:#67a9cf; }
+.cf-haul { display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; align-items:end; }
+.cf-haul label { font-size:11px; color:var(--muted); }
+.cf-note { font-size:11.5px; color:var(--muted); }
+.cf-level, .cf-caution, .cf-back { padding:8px; border:1px solid var(--accent); border-radius:6px; font-size:12px; }
+.cf-level label { margin-top:6px; }
 /* Elevation change legend */
 .legend { margin:4px 0 6px 22px; display:grid; gap:4px; font-size:12px; color:var(--muted); }
 .legend-bar { height:10px; border-radius:3px; background:linear-gradient(90deg,#b2182b,#ef8a62,#fddbc7 49.9%,transparent 49.9%,transparent 50.1%,#d1e5f0 50.1%,#67a9cf,#2166ac); }

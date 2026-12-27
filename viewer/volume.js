@@ -372,6 +372,30 @@ function volumeJob(p) {
   };
 }
 
+// A change can also be kept as a histogram of height differences (opts.hist): pixels and summed feet per
+// HIST_BIN_FT step, from -HIST_MAX_FT up (anything beyond is in the end bins, its feet still summed whole).
+export const HIST_BIN_FT = 0.01;
+export const HIST_MAX_FT = 200;
+const HIST_BINS = Math.round((2 * HIST_MAX_FT) / HIST_BIN_FT);
+
+/**
+ * Cut and fill from a change histogram, leaving out differences under `minFt` and taking `offsetFt` off every
+ * height difference first. Cut = lower on the second date (removed), fill = higher (added).
+ */
+export function changeSums({ n, ft }, { minFt = 0, offsetFt = 0, ft2PerPixel }) {
+  let cut = 0, fill = 0, pixels = 0;
+  for (let i = 0; i < n.length; i++) {
+    if (!n[i]) continue;
+    pixels += n[i];
+    const d = (i + 0.5) * HIST_BIN_FT - HIST_MAX_FT - offsetFt;
+    if (Math.abs(d) < minFt) continue;
+    const sum = ft[i] - n[i] * offsetFt;
+    if (d > 0) fill += sum; else cut -= sum;
+  }
+  const k = ft2PerPixel / FT3_PER_YD3;
+  return { cutYd3: cut * k, fillYd3: fill * k, netYd3: (fill - cut) * k, areaFt2: pixels * ft2PerPixel };
+}
+
 function changePlan(dsmA, dsmB, ringIn, opts) {
   const { maxPixels = 16e6 } = opts;
   const ring = openRing(ringIn);
@@ -388,6 +412,7 @@ function changePlan(dsmA, dsmB, ringIn, opts) {
 function changeJob(p) {
   const { dsmA, dsmB, ring, LA, LB, WA, WB, opts } = p;
   const { minChangeFt = 0 } = opts;
+  const hist = opts.hist ? { n: new Float64Array(HIST_BINS), ft: new Float64Array(HIST_BINS) } : null;
   const bad = (v, d) => !Number.isFinite(v) || v === d.nodata;
   let added = 0, removed = 0, n = 0, nNo = 0, outsidePixels = 0, sumD = 0, dMin = Infinity, dMax = -Infinity;
   const xs = [];
@@ -411,6 +436,7 @@ function changeJob(p) {
           if (bad(va, dsmA) || bad(vb, dsmB)) { nNo++; continue; }
           const d = vb * dsmB.zScale - va * dsmA.zScale;
           sumD += d; if (d < dMin) dMin = d; if (d > dMax) dMax = d;
+          if (hist) { const i = Math.max(0, Math.min(HIST_BINS - 1, Math.floor((d + HIST_MAX_FT) / HIST_BIN_FT))); hist.n[i]++; hist.ft[i] += d; }
           if (Math.abs(d) < minChangeFt) continue;
           if (d > 0) added += d; else removed -= d;
         }
@@ -427,7 +453,8 @@ function changeJob(p) {
         polygonAreaFt2: polygonArea(ring) * xy ** 2, comparedAreaFt2: valid * px,
         meanChangeFt: sumD / valid, changeRange: [dMin, dMax],
         outsideFootprint: extendsBeyondRaster(p.bb, dsmA, LA) || extendsBeyondRaster(p.bb, dsmB, LB),
-        pixels: n, nodataPixels: nNo, resolutionFt: LA.rx * xy, capped: p.capped,
+        pixels: n, comparedPixels: valid, nodataPixels: nNo, resolutionFt: LA.rx * xy, capped: p.capped,
+        ...(hist && { hist }),
         ms,
       };
     },
@@ -501,7 +528,8 @@ export async function computeVolume(dsm, ringIn, opts = {}) {
  * Surface-to-surface change between two dates inside a polygon: dsmB − dsmA at dsmA's grid (the finest
  * level under maxPixels), dsmB sampled at each pixel centre (nearest pixel of its closest level).
  * Added = where B is above A (material placed), Removed = where B is below A (material taken away).
- * Pixels where either DSM has no data are skipped (reported as coverage).
+ * Pixels where either DSM has no data are skipped (reported as coverage). opts.hist: also keep the
+ * histogram changeSums works from.
  */
 export async function computeChange(dsmA, dsmB, ringIn, opts = {}) {
   const p = changePlan(dsmA, dsmB, ringIn, opts);

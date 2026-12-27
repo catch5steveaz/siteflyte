@@ -588,6 +588,16 @@ function Guide() {
               side-by-side swipe comparing two dates.
             </li>
             <li>
+              <UI>Cut / fill between dates</UI>, on the 2D map of a site with
+              two or more flights: how much material was removed, added and
+              hauled away between two dates, for the whole site, a saved area or
+              one you draw, with an estimate of truckloads and tons. Set swell,
+              truck size and tons per yd³ to your own material. If it says most
+              of the site reads higher or lower on one date and that ground was
+              not worked, tick the box to take the difference out; surveying
+              both flights to the same ground control avoids it.
+            </li>
+            <li>
               A <UI>Markups and measurements</UI> switch under Layers, in 2D and 3D.
               Turning it off clears them from your own screen; nothing is deleted
               and nobody else's view changes.

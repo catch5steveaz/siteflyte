@@ -53,6 +53,7 @@ export function makeSwipe(container, onMove) {
 }
 
 // Panel section: "Compare two dates" button, or the two date pickers + split direction + exit.
+// Returns { start, swap } for the cut / fill panel; undefined when there is only one date.
 export function setupComparePanel(el, site, view, onChange) {
   if (site.flights.length < 2) { el.hidden = true; return; }
   el.innerHTML = `
@@ -82,16 +83,19 @@ export function setupComparePanel(el, site, view, onChange) {
     }
   };
   const set = (nv) => { v = nv; render(); onChange(nv); };
-  el.querySelector('#cmp-start').onclick = () => {
+  const start = () => {
+    if (v.compare) return;
     // Default: the date on screen against the one before it (or after it, for the first flight).
     const cur = v.flight, i = site.flights.indexOf(cur);
     const other = site.flights[i > 0 ? i - 1 : 1];
     const [a, b] = [cur, other].sort((x, y) => x.dir.localeCompare(y.dir));
     set({ compare: true, a, b, split: 'h' });
   };
+  el.querySelector('#cmp-start').onclick = start;
   el.querySelector('#cmp-a').onchange = (e) => set({ ...v, a: find(e.target.value) });
   el.querySelector('#cmp-b').onchange = (e) => set({ ...v, b: find(e.target.value) });
   el.querySelectorAll('[data-split]').forEach((b) => { b.onclick = () => set({ ...v, split: b.dataset.split }); });
   el.querySelector('#cmp-exit').onclick = () => set({ compare: false, flight: v.b });
   render();
+  return { start, swap: () => { if (v.compare) set({ ...v, a: v.b, b: v.a }); } };
 }

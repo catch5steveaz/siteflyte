@@ -44,10 +44,12 @@
         <label>Color range <select id="change-scale">
           <option value="1">± 1 ft</option><option value="2">± 2 ft</option><option value="5" selected>± 5 ft</option>
           <option value="10">± 10 ft</option><option value="20">± 20 ft</option></select></label>
-        <div class="legend-note">Changes under 0.25 ft are not colored. Red: lower on date 2 (removed). Blue: higher (added).</div>
+        <div class="legend-note">Changes under <span id="change-dead">0.25</span> ft are not colored. Red: lower on date 2 (removed). Blue: higher (added).</div>
       </div>
     </div>
     <section id="compare"></section>
+    <div id="cutfill-open" class="tools" hidden><button type="button">Cut / fill between dates</button></div>
+    <section id="cutfill" class="cutfill" hidden></section>
     <h2 id="measure-title">Measure and mark</h2>
     <div class="tools">
       <button data-tool="none" class="on">Pan</button>
