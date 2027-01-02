@@ -218,6 +218,17 @@ function Guide() {
               videos or plans. This can&apos;t be undone.
             </li>
           </ul>
+          <p>
+            <UI>Only have the drone photos?</UI> <UI>Process photos</UI> on the
+            site's Manage page makes the orthomosaic, DSM and point cloud from
+            them on your own Windows PC, in the site's coordinate system. Open
+            it in Chrome or Edge on that PC, pick the photo folder and the
+            survey's control point file, and click each target in at least 3
+            photos (5 is better). Use 5 or more GCPs spread over the site, and
+            hold one or two points back as checkpoints: the accuracy report
+            compares the finished DSM with them. The photos are never uploaded.
+            The page lists what to install on the PC, once.
+          </p>
         </Section>
 
         <Section>

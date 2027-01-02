@@ -45,6 +45,7 @@ lines, Virtual Surveyor style navigation, report files per site, and companies: 
 | Folder | What it is |
 |---|---|
 | `app/` | The portal: a Cloudflare Worker (TanStack Start, React) with a D1 database and an R2 bucket |
+| `processing/` | The Windows kit that turns drone photos into an orthomosaic, DSM and point cloud with [ODX](https://github.com/WebODM/ODX), handed out by `viewer/process.html`. Tests: `python3 -m unittest processing/test_process.py` |
 | `viewer/` | The map and 3D viewer, built with Vite into `app/public/viewer` |
 | `converter/` | The flight converter: a Worker (`worker/`) that runs a container (`container/`) |
 

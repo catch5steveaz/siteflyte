@@ -4,6 +4,7 @@ import {
   Camera,
   Eye,
   Globe,
+  Layers,
   Link2,
   Map as MapIcon,
   PencilRuler,
@@ -106,6 +107,14 @@ function SitePage() {
               size="sm"
               icon={<Icon icon={Camera} />}
             />
+            {!site.closedAt && (
+              <Button
+                label="Process photos"
+                href={`/viewer/process?data=/data/${code}`}
+                size="sm"
+                icon={<Icon icon={Layers} />}
+              />
+            )}
             <Button
               label="Open map"
               href={`/sites/${code}`}

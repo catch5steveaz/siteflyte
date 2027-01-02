@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Process photos · Top Flight Aerial</title>
+  <link rel="icon" href="/favicon.ico" sizes="48x48" />
+  <link rel="icon" href="/favicon.png" type="image/png" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: #eef0f3; color: #1a1f29; font: 15px/1.45 "Segoe UI", system-ui, Arial, sans-serif; }
+    body { display: grid; grid-template: auto 1fr / 400px 1fr; }
+    header { grid-column: 1 / -1; display: flex; gap: 14px; align-items: center; padding: 8px 16px; background: #011A36; color: #fff; }
+    header img { height: 34px; } header h1 { font-size: 18px; margin: 0; flex: 1; } header a { color: #cfe0f5; }
+    #steps { overflow-y: auto; padding: 14px; background: #fff; border-right: 1px solid #cfd5dd; }
+    section { border-bottom: 1px solid #e3e7ec; padding: 0 0 14px; margin: 0 0 14px; }
+    h2 { font-size: 16px; margin: 0 0 6px; color: #011A36; }
+    p { margin: 0 0 8px; } .dim { color: #4a5260; font-size: 13.5px; }
+    button, .button { background: #14407A; color: #fff; border: 1px solid #14407A; border-radius: 6px; padding: 8px 14px; font: 600 14px "Segoe UI", system-ui, sans-serif; cursor: pointer; text-decoration: none; display: inline-block; }
+    button.quiet { background: #fff; color: #14407A; } button:disabled { opacity: .5; cursor: default; }
+    button:focus-visible, select:focus-visible, a:focus-visible { outline: 3px solid #ff8c1a; outline-offset: 1px; }
+    select { padding: 6px; font: inherit; max-width: 100%; }
+    label { display: block; margin: 0 0 6px; }
+    .note { background: #fff8e6; border: 1px solid #d99a00; border-left-width: 5px; border-radius: 4px; padding: 6px 10px; font-size: 13.5px; margin: 8px 0 0; }
+    .bad { background: #fdecea; border-color: #C4120E; }
+    .good { background: #e9f6ec; border-color: #2b8a3e; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; } th { text-align: left; font-size: 12px; color: #4a5260; } td, th { padding: 4px; border-bottom: 1px solid #e3e7ec; }
+    td button { padding: 3px 9px; font-size: 13px; } td select { padding: 3px; }
+    tr.on { background: #e8f0fb; } .n { font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .ok { color: #2b6e35; font-weight: 600; }
+    ol { margin: 0; padding-left: 20px; } li { margin-bottom: 6px; }
+    #work { position: relative; min-width: 0; min-height: 0; display: grid; grid-template-rows: auto 1fr auto; }
+    #ask { padding: 10px 16px; background: #fff; border-bottom: 1px solid #cfd5dd; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; min-height: 56px; }
+    #ask b { font-size: 16px; } #ask span { flex: 1; min-width: 200px; }
+    #view { position: relative; overflow: hidden; background: #20242b; min-height: 300px; }
+    canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; touch-action: none; }
+    #zoom { position: absolute; right: 12px; top: 12px; display: grid; gap: 6px; } #zoom button { width: 40px; padding: 8px 0; font-size: 18px; }
+    #strip { display: flex; gap: 6px; overflow-x: auto; padding: 8px; background: #fff; border-top: 1px solid #cfd5dd; min-height: 50px; }
+    #strip button { flex: none; background: #fff; color: #1a1f29; border-color: #b6bfca; font-weight: 400; font-size: 13px; padding: 6px 10px; }
+    #strip button.done { background: #e9f6ec; border-color: #2b8a3e; } #strip button.skip { opacity: .5; text-decoration: line-through; } #strip button.on { outline: 3px solid #14407A; }
+    [hidden] { display: none !important; }
+    @media (max-width: 800px) { body { display: block; height: auto; } #view { height: 60vh; } }
+  </style>
+</head>
+<body>
+  <header><img src="/brand-logo-small.png" alt="" /><h1 id="title">Process photos</h1><a id="back" href="/">Back to Manage</a></header>
+  <div id="steps">
+    <p id="status" role="status">Loading…</p>
+    <div id="all" hidden>
+      <section>
+        <h2>1. Photos</h2>
+        <p class="dim">Pick the folder with this flight's original photos. They stay on this computer; nothing is uploaded.</p>
+        <button id="pick" type="button">Pick the photo folder</button>
+        <input id="dir" type="file" webkitdirectory multiple hidden />
+        <div id="photosSaid" aria-live="polite"></div>
+      </section>
+      <section>
+        <h2>2. Coordinate system</h2>
+        <div id="crs"><p class="dim">Pick the photos first.</p></div>
+      </section>
+      <section>
+        <h2>3. Control points</h2>
+        <p class="dim">The CSV or text file from your survey: name, northing, easting, elevation. Turn at least one point into a checkpoint to prove the accuracy.</p>
+        <button id="gcp" type="button" disabled>Open the control point file</button>
+        <input id="gcpFile" type="file" accept=".csv,.txt,text/csv,text/plain" hidden />
+        <div id="gcpSaid" aria-live="polite"></div>
+        <label id="zUnit" hidden>Elevations in the file are in <select id="zu"><option value="ft">feet</option><option value="m">meters</option></select></label>
+        <div id="points"></div>
+      </section>
+      <section>
+        <h2>4. Save for processing</h2>
+        <label>Quality <select id="quality"><option value="standard">Standard</option><option value="quick">Quick check (not for volumes)</option></select></label>
+        <button id="save" type="button" disabled>Save for processing</button>
+        <div id="saveSaid" aria-live="polite"></div>
+      </section>
+      <section>
+        <h2>5. Process on the PC</h2>
+        <ol>
+          <li>First time only: install <a href="https://github.com/WebODM/ODX/releases/latest" target="_blank" rel="noopener">ODX</a> (the Windows setup file), then download the <a href="./topflight-processing.zip" download>processing kit</a>, right-click it and choose <b>Extract All</b>.</li>
+          <li>Drag the photo folder onto <b>Process photos.cmd</b> in the kit.</li>
+          <li>When it says Done, open the <b>Results</b> folder inside the photo folder and read the accuracy report.</li>
+          <li><a id="manage" href="/">Upload the results</a> on the site's Manage page.</li>
+        </ol>
+      </section>
+    </div>
+  </div>
+  <div id="work">
+    <div id="ask"><span>Open the control points, then click <b style="font-size:inherit">Mark</b> beside one to find it in the photos.</span></div>
+    <div id="view"><canvas id="photo" tabindex="0" aria-label="Photo. Click the middle of the target; drag to move; scroll to zoom."></canvas>
+      <div id="zoom" hidden><button type="button" data-z="1.5" aria-label="Zoom in">+</button><button type="button" data-z="0.667" aria-label="Zoom out">−</button></div></div>
+    <div id="strip"></div>
+  </div>
+  <script type="module" src="./process.js"></script>
+</body>
+</html>

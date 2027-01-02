@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync, createWriteStream, openSync, readSync, closeSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { DECODER_FILES } from './decoders.js';
+import { zip } from './scripts/zip.mjs';
 
 // Dev only: a stand-in for the portal's panorama service (src/server/panoramas.ts), kept on disk
 // in ../data/demo/panoramas (git-ignored). Images are then served by Vite from the data folder.
@@ -245,12 +246,27 @@ function shipDecoders() {
   };
 }
 
+// The processing kit (../processing), for the "Process photos" page to hand out as one zip.
+const KIT = ['Process photos.cmd', 'process.py', 'split.py', 'README.txt'];
+function shipKit() {
+  // Windows line endings: Command Prompt can misread a .cmd without them.
+  const text = (name) => readFileSync(new URL(`../processing/${name}`, import.meta.url), 'utf8').replace(/\r?\n/g, '\r\n');
+  const made = () => zip(KIT.map((name) => ({ name: `Top Flight processing/${name}`, data: Buffer.from(text(name)) })));
+  return {
+    name: 'ship-kit',
+    generateBundle() { this.emitFile({ type: 'asset', fileName: 'topflight-processing.zip', source: made() }); },
+    configureServer(server) {
+      server.middlewares.use('/topflight-processing.zip', (req, res) => { res.setHeader('content-type', 'application/zip'); res.end(made()); });
+    },
+  };
+}
+
 // Dev: serves ../data at the site root, so /demo/20261117/ortho.cog.tif works (Vite answers Range requests).
 // Build: the viewer only (no data), for the portal app: `npm run build:portal` writes it to the portal's public/viewer.
 export default defineConfig(({ command }) => ({
   publicDir: command === 'build' ? false : '../data',
   server: { fs: { strict: false } },
-  plugins: command === 'build' ? [psvThree(), shipDecoders()] : [psvThree(), shipDecoders(), devMarkups(), devPanoramas(), devOverlays()],
+  plugins: command === 'build' ? [psvThree(), shipDecoders(), shipKit()] : [psvThree(), shipDecoders(), shipKit(), devMarkups(), devPanoramas(), devOverlays()],
   optimizeDeps: { esbuildOptions: { plugins: [psvThreeEsbuild] } },
-  build: { rollupOptions: { input: { main: 'map.html', three: '3d.html', handover: 'handover.html', photos: 'photos.html', report: 'report.html', stockpiles: 'stockpiles.html', sites: 'sites.html', reports: 'reports.html' } } },
+  build: { rollupOptions: { input: { main: 'map.html', three: '3d.html', handover: 'handover.html', photos: 'photos.html', report: 'report.html', stockpiles: 'stockpiles.html', process: 'process.html', sites: 'sites.html', reports: 'reports.html' } } },
 }));
